@@ -36,7 +36,8 @@ window.PORTAL = {
       { name: "資訊科技", folder: "Technology/Info_Tech", grades: "七～九年級", exam: "", status: "todo" }
     ]},
     { name: "健康與體育", icon: "🏃", subjects: [
-      { name: "健康教育", folder: "Health_PE/Health", grades: "七～九年級", exam: "", status: "todo" }
+      { name: "健康教育", folder: "Health_PE/Health", href: "Health_PE/Health/index.html#/lessons", grades: "七～九年級", exam: "", status: "ready",
+        note: "翰林版七上～九下 45 章、135 題" }
     ]}
   ]
 };
