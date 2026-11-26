@@ -8,7 +8,8 @@
 window.PORTAL = {
   domains: [
     { name: "語文", icon: "📖", subjects: [
-      { name: "國語文", folder: "Chinese", grades: "七～九年級", exam: "國文＋寫作測驗", status: "todo" },
+      { name: "國語文", folder: "Chinese", href: "Chinese/index.html#/lessons", grades: "七～九年級", exam: "國文＋寫作測驗", status: "ready",
+        note: "翰林版七上～九下 54 課＋10 篇語文常識、256 題（古文有原文與翻譯）" },
       { name: "英語文", folder: "English", href: "English/index.html#/lessons", grades: "七～九年級", exam: "英語（閱讀＋聽力）", status: "ready",
         note: "翰林版七上～九下 35 課、175 題（單字、文法、對話短文，點英文可聽發音）" }
     ]},
