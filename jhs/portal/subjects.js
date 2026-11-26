@@ -9,7 +9,8 @@ window.PORTAL = {
   domains: [
     { name: "語文", icon: "📖", subjects: [
       { name: "國語文", folder: "Chinese", grades: "七～九年級", exam: "國文＋寫作測驗", status: "todo" },
-      { name: "英語文", folder: "English", grades: "七～九年級", exam: "英語（閱讀＋聽力）", status: "todo" }
+      { name: "英語文", folder: "English", href: "English/index.html#/lessons", grades: "七～九年級", exam: "英語（閱讀＋聽力）", status: "ready",
+        note: "翰林版七上～九下 35 課、175 題（單字、文法、對話短文，點英文可聽發音）" }
     ]},
     { name: "數學", icon: "📐", subjects: [
       { name: "數學", folder: "Math", grades: "七～九年級", exam: "數學", status: "ready", href: "Math/index.html", note: "翰林版七上～九下 24 章、185 題" }
