@@ -15,9 +15,12 @@ window.PORTAL = {
       { name: "數學", folder: "Math", grades: "七～九年級", exam: "數學", status: "ready", href: "Math/index.html", note: "翰林版七上～九下 24 章、185 題" }
     ]},
     { name: "社會", icon: "🌏", subjects: [
-      { name: "歷史", folder: "Social/History", grades: "七～九年級", exam: "社會", status: "todo" },
-      { name: "地理", folder: "Social/Geography", grades: "七～九年級", exam: "社會", status: "todo" },
-      { name: "公民與社會", folder: "Social/Civics", grades: "七～九年級", exam: "社會", status: "todo" }
+      { name: "歷史", folder: "Social", href: "Social/index.html#/lessons", grades: "七～九年級", exam: "社會", status: "ready",
+        note: "翰林版七上～九下 33 章、132 題（歷史、地理、公民在同一個社會學習站裡）" },
+      { name: "地理", folder: "Social", href: "Social/index.html#/lessons", grades: "七～九年級", exam: "社會", status: "ready",
+        note: "翰林版七上～九下 32 章、128 題（在社會學習站裡）" },
+      { name: "公民與社會", folder: "Social", href: "Social/index.html#/lessons", grades: "七～九年級", exam: "社會", status: "ready",
+        note: "翰林版七上～九下 32 章、128 題（在社會學習站裡）" }
     ]},
     { name: "自然科學", icon: "🔬", subjects: [
       { name: "生物", folder: "Science/PhysChem_Learning", href: "Science/PhysChem_Learning/index.html#/lessons", grades: "七年級", exam: "自然", status: "ready",
