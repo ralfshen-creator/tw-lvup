@@ -180,7 +180,7 @@
     rain.forEach((r, i) => { const h = r / 2.2; g += R(58 + i * 40, 220 - h, 24, h, "s-node") + T(70 + i * 40, 236, i + 1, "s-tiny"); });
     g += pline(temp.map((t, i) => [70 + i * 40, 220 - t * 6]), "s-chem-line");
     return `<svg viewBox="0 0 560 260" width="560" role="img" aria-label="某地各月的氣溫折線和雨量長條">${g}
-  ${T(290, 254, "月份（長條：雨量；折線：氣溫）", "s-tiny")}
+  ${T(290, 254, "月份（長條：雨量；折線：氣溫）", "s-tiny")}${T(530, 12, "氣候示意圖：只比較季節變化，不讀精確數值", "s-tiny", "end")}
 </svg>`;
   })();
 

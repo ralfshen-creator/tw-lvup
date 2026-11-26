@@ -135,8 +135,8 @@ window.BUILTIN_QUESTIONS.push(
     explain: "江戶幕府鎖國，只准中國和荷蘭在長崎通商。" },
 
   { id: "s8AH5-1", chapter: "8A-H5", concept: "8AH5-opium", kind: "concept", type: "multi", difficulty: 2,
-    q: "鴉片戰爭後簽訂的南京條約，內容包括哪些？（多選）", options: ["割讓香港", "開放五口通商", "賠款", "割讓臺灣"], answer: "ABC",
-    explain: "南京條約割香港、開五口通商並賠款。割讓臺灣是甲午戰爭後的馬關條約。" },
+    q: "鴉片戰爭後簽訂的南京條約，內容包括哪些？（多選）", options: ["割讓香港島給英國", "開放五口通商", "賠款", "割讓臺灣"], answer: "ABC",
+    explain: "南京條約割讓香港島、開五口通商並賠款；九龍、新界不是這個條約割讓的。割讓臺灣是甲午戰爭後的馬關條約。" },
   { id: "s8AH5-2", chapter: "8A-H5", concept: "8AH5-opium", kind: "concept", type: "single", difficulty: 2,
     q: "自強運動以「師夷長技以制夷」為口號，它學習西方的重點是什麼？", options: ["議會民主制度", "宗教信仰", "軍事和工業技術", "法律與憲法"], answer: "C",
     explain: "自強運動主要學西方的器物技術，例如兵工廠、造船廠，沒有改革政治制度。" },
