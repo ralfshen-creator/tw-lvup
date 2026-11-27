@@ -33,7 +33,7 @@
   const perfect = (() => {
     let g = L(30, 90, 580, 90, "s-line") + C(120, 90, 6, "s-accent-fill") + C(470, 90, 6, "s-chem-fill");
     g += `<line x1="126" y1="90" x2="462" y2="90" class="s-chem-line" stroke-width="5"/>`;
-    g += T(120, 70, "2020 年（過去）", "s-small") + T(470, 70, "現在", "s-small") + T(295, 120, "I have lived here since 2020. / for six years.", "s-small");
+    g += T(120, 70, "2020 年 9 月（搬進來）", "s-small") + T(470, 70, "2026 年 9 月（說話時）", "s-small") + T(295, 120, "I have lived here since 2020. / for six years.", "s-small");
     g += T(120, 145, "since + 起點", "s-tiny") + T(295, 145, "for + 一段時間", "s-tiny") + T(470, 145, "到現在還住在這裡", "s-tiny");
     return `<svg viewBox="0 0 610 160" width="610" role="img" aria-label="現在完成式表示從過去持續到現在">${g}</svg>`;
   })();

@@ -84,3 +84,19 @@ window.BUILTIN_QUESTIONS.push(
   Z("z9BL6-3", "9B-L6", "b", "single", 2, "劇本中角色獨自說出內心想法給觀眾聽，稱為什麼？", { options: ["獨白", "旁白", "舞臺指示", "對白"], answer: "A", explain: "角色自言自語是獨白；角色之間對話是對白。" }),
   Z("z9BL6-4", "9B-L6", "b", "tf", 2, "劇本中說明時間、地點、動作的文字，通常放在括號裡，稱為舞臺指示。", { answer: "O", explain: "舞臺指示幫助演出與想像畫面。" })
 );
+
+/*
+ * 閱讀材料：題幹提到「練習短文」「練習小詩」的題目，作答前要能讀到短文。
+ * 從同一課課文中取出本站自編的練習短文（不含課文裡的解析），放進題目的 figure 欄位，顯示在題幹上方。
+ */
+(function () {
+  const passages = {};
+  (window.CURRICULUM.terms || []).forEach(t => t.chapters.forEach(c => c.sections.forEach(s => {
+    const m = s.html.match(/練習短文（本站自編，不是課文）<\/div><div style="margin:6px 0">([\s\S]*?)<\/div>/);
+    if (m && !passages[c.id]) passages[c.id] = m[1];
+  })));
+  window.BUILTIN_QUESTIONS.forEach(q => {
+    if (q.figure || !/練習(短文|小詩)|^短文中/.test(q.q) || !passages[q.chapter]) return;
+    q.figure = `<div class="example" style="text-align:left"><div class="small muted">閱讀材料（本站自編練習短文）</div><div style="margin-top:6px;line-height:1.9">${passages[q.chapter]}</div></div>`;
+  });
+})();

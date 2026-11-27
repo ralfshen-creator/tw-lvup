@@ -186,8 +186,8 @@ window.BUILTIN_QUESTIONS.push(
     q: "My two sisters ____ like stinky tofu.（兩個都；填一個字）", answer: "both",
     explain: "兩者都用 both：My two sisters both like stinky tofu." },
   { id: "e8B5-5", chapter: "8B-5", concept: "8B5-read", kind: "life", type: "single", difficulty: 2,
-    q: "閱讀：「Both of Ken's sisters wanted bubble tea, but none of them wanted stinky tofu. Ken tried it and loved it!」誰吃了臭豆腐？", options: ["Ken 的兩個姊姊", "只有 Ken", "Ken 和姊姊們", "沒有人"], answer: "B",
-    explain: "none of them（姊姊們）都不想吃，Ken tried it，所以只有 Ken 吃了。" },
+    q: "閱讀：「Both of Ken's sisters wanted bubble tea, but none of them wanted stinky tofu. Ken tried it and loved it!」短文明確提到誰試吃了臭豆腐，而且很喜歡？", options: ["Ken 的兩個姊姊", "Ken", "Ken 和姊姊們", "沒有人"], answer: "B",
+    explain: "短文寫 Ken tried it and loved it!，明確說 Ken 吃了而且很喜歡。短文只說兩個姊姊都不想吃，沒有說到其他家人。" },
 
   // ===================== 八下 Unit 6 =====================
   { id: "e8B6-1", chapter: "8B-6", concept: "8B6-tag", kind: "concept", type: "single", difficulty: 1,

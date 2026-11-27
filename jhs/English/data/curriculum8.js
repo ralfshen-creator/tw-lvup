@@ -189,7 +189,7 @@ ${FIG.fig(FIG.tenses, "國中要學的時態整理")}
   <li><b>each／every + 單數名詞 + 單數動詞</b>：<b>Every</b> stand <b>has</b> a long line. ／ <b>Each</b> of the students <b>has</b> a ticket.</li>
 </ul>
 <div class="box warn">易錯：every 後面不能接複數名詞（every stands 錯）；each of the + 複數名詞，但動詞用單數（Each of them has…）。</div>`,
-        read("Last Friday, Ken's family went to a night market. It was very crowded. All of the food stands looked great, so it was hard to choose. Each stand had something special. Both of Ken's sisters wanted bubble tea, but none of them wanted stinky tofu. Ken tried it and loved it!", "上星期五，Ken 一家人去夜市，人非常多。每個小吃攤看起來都很棒，所以很難選擇。每一攤都有特別的東西。Ken 的兩個姊姊都想喝珍珠奶茶，但沒有人想吃臭豆腐。Ken 吃了，而且很喜歡！"),
+        read("Last Friday, Ken's family went to a night market. It was very crowded. All of the food stands looked great, so it was hard to choose. Each stand had something special. Both of Ken's sisters wanted bubble tea, but none of them wanted stinky tofu. Ken tried it and loved it!", "上星期五，Ken 一家人去夜市，人非常多。每個小吃攤看起來都很棒，所以很難選擇。每一攤都有特別的東西。Ken 的兩個姊姊都想喝珍珠奶茶，但兩個人都不想吃臭豆腐。Ken 吃了，而且很喜歡！"),
         [["all of", "All of the + 複數名詞 + 複數動詞", ""], ["兩者", "both / either / neither", ""], ["每一個", "each / every + 單數名詞 + 單數動詞", "Each of them has …"]]),
 
       U("8B-6", "Unit 6", "You Can Throw a Ball, Can't You?", P,

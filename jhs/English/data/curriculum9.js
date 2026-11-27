@@ -25,7 +25,7 @@
 ${FIG.fig(FIG.perfect, "現在完成式：從過去一直到現在")}
 <div class="box warn">易錯：has been to（去過，已回來）和 has gone to（去了，還沒回來）意思不同；主詞第三人稱單數用 has。</div>`,
         talk([["Mom", "Have you had breakfast yet?", "你吃早餐了嗎？"], ["Ken", "Not yet. I've just finished my homework.", "還沒，我剛寫完作業。"], ["Mom", "Have you ever tried egg pancakes with cheese?", "你吃過起司蛋餅嗎？"], ["Ken", "No, I haven't. I've wanted to try them for a long time!", "沒吃過。我想吃很久了！"]]),
-        [["完成式", "have / has + p.p.", ""], ["already / yet", "肯定 already；否定、問句 yet（句尾）", ""], ["for / since", "for six years / since 2020", ""], ["經驗", "Have you ever …? — Yes, I have. / No, I haven't.", ""]]),
+        [["完成式", "have / has + p.p.", ""], ["already / yet", "肯定 already；否定、問句 yet（句尾）", ""], ["for / since", "for + 一段時間；since + 起點", "以圖中例子而言：2020 年 9 月搬進來、2026 年 9 月說話 → for six years ＝ since 2020"], ["經驗", "Have you ever …? — Yes, I have. / No, I haven't.", ""]]),
 
       U("9A-2", "Unit 2", "The Movie Looks Exciting", P,
         "情緒形容詞 -ing 和 -ed：-ing 說「令人…的」事物，-ed 說人「感到…」；動名詞當主詞。",
