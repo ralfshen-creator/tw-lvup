@@ -22,8 +22,8 @@ EX("8A-1", "8A1-was", [
 
 // ===================== 八上 Unit 2 =====================
 EX("8A-2", "8A2-conj", [
-  ["s", "I always brush my teeth ___ I go to bed.", ["before", "after", "because", "so"], "睡覺「之前」刷牙。"],
-  ["s", "___ school, I play basketball with my friends.", ["After", "Before", "Because", "So"], "放學「之後」打球。"],
+  ["s", "I always brush my teeth ___ I go to bed.（睡覺前刷牙）", ["before", "after", "because", "so"], "睡覺「之前」刷牙。"],
+  ["s", "___ school, I play basketball with my friends.（放學後）", ["After", "Before", "Because", "So"], "放學「之後」打球。"],
   ["s", "I didn't go to school ___ I was sick.", ["because", "so", "but", "or"], "生病是原因，用 because。"],
   ["s", "It was raining, ___ we stayed home.", ["so", "because", "but", "before"], "所以待在家，用 so。"],
   ["s", "I'll call you when I ___ home.", ["get", "will get", "got", "getting"], "時間子句表示未來，用現在式。"],

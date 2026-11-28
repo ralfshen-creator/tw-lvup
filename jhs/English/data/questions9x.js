@@ -46,7 +46,7 @@ EX("9A-3", "9A3-pass", [
   ["s", "The window ___ by Ken yesterday.", ["was broken", "broke", "is broken", "was broke"], "被打破、過去：was broken。"],
   ["s", "These cakes ___ by my mom.", ["were made", "was made", "made", "were make"], "cakes 複數＋過去：were made。"],
   ["s", "The homework must ___ today.", ["be finished", "finish", "be finish", "finished"], "助動詞＋被動：must be + p.p.。"],
-  ["s", "The new school will ___ next year.", ["be opened", "open opened", "opened", "be open"], "will be + p.p.。"],
+  ["s", "The new school will ___ next year.", ["be opened", "open opened", "opened", "be opening"], "學校是「被開放」的：will be + p.p.。"],
   ["s", "Was the soldier ___ by a dog?", ["saved", "save", "saving", "saves"], "被動問句：Was + 主詞 + p.p.。"],
   ["s", "My bike ___. I can't find it.", ["was stolen", "stole", "was steal", "stolen"], "不知道誰偷的，省略 by。"],
   ["s", "下列哪一句是被動語態？", ["The letter was written by Amy.", "Amy wrote the letter.", "Amy is writing a letter.", "Amy writes letters."], "be + p.p. 是被動。"],
