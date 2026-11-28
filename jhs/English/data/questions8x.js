@@ -14,7 +14,7 @@ EX("8A-1", "8A1-was", [
   ["s", "The trip ___ wonderful, and we ___ many photos.", ["was / took", "were / took", "was / take", "is / took"], "trip 單數用 was；take → took。"],
   ["s", "下列何者是正確的過去式否定句？", ["It wasn't windy yesterday.", "It didn't windy yesterday.", "It not was windy.", "It wasn't windy tomorrow."], "形容詞前用 be 動詞否定 wasn't。"],
   ["f", "「假期」英文是 ____。", "vacation|holiday", "vacation 或 holiday 都可以。", "8A1-w"],
-  ["f", "How ____ your trip to Australia?（填 be 動詞）", "was", "過去的情況用 was。"],
+  ["f", "（朋友昨天剛從澳洲旅行回來）How ____ your trip to Australia?（填 be 動詞）", "was", "旅行已經結束，問過去的情況用 was。如果朋友還在旅行途中，就會問 How is your trip?"],
   ["f", "rain → 形容詞：____", "rainy", "rain + y＝rainy。", "8A1-w"],
   ["t", "「How was the weather?」和「What was the weather like?」意思差不多。", "O", "兩種都問天氣如何。"],
   ["t", "「We were went to the beach.」這個句子是正確的。", "X", "We went to the beach."]
@@ -110,7 +110,7 @@ EX("8A-6", "8A6-will", [
   ["s", "A: This scarf is only 200 dollars. B: Great! I ___ take it.", ["will", "am", "did", "was"], "當下決定買，用 will：I will (I'll) take it."],
   ["f", "「手套」英文是 ____。", "glove|gloves", "glove 手套，一雙是 a pair of gloves。", "8A6-w"],
   ["f", "We are going ____ visit Japan next month.（填一個字）", "to", "be going to + 原形。"],
-  ["f", "「便宜的」英文是 ____。", "cheap", "cheap 便宜的；expensive 貴的。", "8A6-w"],
+  ["f", "「便宜的」英文是 ____。", "cheap|inexpensive", "本課目標字是 cheap；inexpensive 意思相同，也可以。相反詞是 expensive（貴的）。", "8A6-w"],
   ["t", "be going to 常用來說事先已經計畫好的事。", "O", "例如 We are going to visit Japan."],
   ["t", "「a pair of shoes」是指一隻鞋子。", "X", "a pair of shoes 是一雙鞋子。"]
 ]);

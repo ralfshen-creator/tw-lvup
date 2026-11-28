@@ -5,11 +5,13 @@
  *   ["f", 題目, "答案|別名", 解析, 觀念?]                       填充（英文拼字判分；答案不用撇號）
  *   ["t", 題目, "O"或"X", 解析, 觀念?]                          是非
  *   ["m", 題目, [選項…], "AC", 解析, 觀念?]                     多選（照原順序，不輪換）
+ *   ["s!", 題目, [選項…], "B", 解析, 觀念?]                     單選但選項順序固定（後來改寫的題目用，不影響其他題的答案位置）
  */
 var EX = function (chapter, concept, items) {
   items.forEach(function (it, i) {
     var id = "x" + chapter.replace("-", "") + "-" + (i + 1), q = { id: id, chapter: chapter, kind: "concept", difficulty: 2 };
-    if (it[0] === "s") {
+    if (it[0] === "s!") Object.assign(q, { type: "single", q: it[1], options: it[2], answer: it[3], explain: it[4], concept: it[5] || concept });
+    else if (it[0] === "s") {
       var opts = it[2].slice(), pos = (EX.n++) % opts.length, right = opts.shift();
       opts.splice(pos, 0, right);
       Object.assign(q, { type: "single", q: it[1], options: opts, answer: "ABCD"[pos], explain: it[3], concept: it[4] || concept });
@@ -33,8 +35,8 @@ EX("7A-0", "7A0-hi", [
   ["s", "下列哪一個字的 u 念短母音 [ʌ]？", ["cup", "cute", "June", "use"], "cup 的 u 念 [ʌ]。", "7A0-abc"],
   ["s", "下列哪一個需要大寫開頭？", ["Monday", "apple", "book", "pen"], "星期、月份、人名、地名要大寫。", "7A0-abc"],
   ["s", "晚上睡覺前向家人說什麼？", ["Good night.", "Good morning.", "Good afternoon.", "Hello."], "睡前、晚上道別說 Good night."],
-  ["f", "字母 b 的大寫是 ____。", "B", "b 的大寫是 B。", "7A0-abc"],
-  ["f", "「關上門」：____ the door.（填一個字）", "Close|close", "close 關上；open 打開。", "7A0-w"],
+  ["s!", "哪一個是小寫 b 對應的大寫字母？", ["D", "B", "P", "R"], "B", "小寫 b 的大寫是 B。D、P、R 和 b 的樣子有點像，要分清楚：d → D、p → P。", "7A0-abc"],
+  ["f", "「關上門」：____ the door.（填一個字）", "close|shut", "本課的目標字是 close（關上）；shut 意思相同，也可以。open 是打開。", "7A0-w"],
   ["f", "「坐下」：Sit ____.（填一個字）", "down", "Sit down. 坐下。", "7A0-w"],
   ["t", "「Nice to meet you.」通常是第一次見面時說的。", "O", "初次見面的問候。"],
   ["t", "下午三點遇到老師說「Good evening.」是正確的。", "X", "下午要說 Good afternoon."],

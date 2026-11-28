@@ -128,7 +128,7 @@ EX("9B-1", "9B1-so", [
   ["s", "下列哪一句正確？", ["They will come, and so will we.", "They will come, and so we will.", "They will come, and neither will we.", "They will come, and so do we."], "so + 助動詞 + 主詞（倒裝）。"],
   ["s", "A: I didn't see the movie. B: ___", ["Me neither.", "Me too.", "So did I.", "Neither didn't I."], "否定附和口語：Me neither."],
   ["f", "He was late, and so ____ I.（填 be 動詞過去式）", "was", "附和 was 的句子，I 用 was。"],
-  ["f", "She can't drive, and ____ can her sister.（也不；填一個字）", "neither", "否定附和用 neither。"],
+  ["f", "She can't drive, and ____ can her sister.（也不；填一個字）", "neither|nor", "neither 和 nor 都可以：She can't drive, and neither can her sister. ／ She can't drive, nor can her sister.（用 nor 時通常不加 and）。either 要放句尾：her sister can't, either。"],
   ["f", "「建議」（不可數名詞）英文是 ____。", "advice", "advice 建議。", "9B1-w"],
   ["t", "「Neither don't I.」這個句子是正確的。", "X", "neither 已是否定：Neither do I."],
   ["t", "附和句 so / neither 後面要把助動詞放在主詞前面。", "O", "So do I. / Neither can he."]
@@ -147,7 +147,7 @@ EX("9B-2", "9B2-pair", [
   ["s", "下列哪一句正確？", ["Neither Ken nor I am ready.", "Neither Ken nor I is ready.", "Neither Ken nor I are ready.", "Neither Ken nor I not ready."], "就近原則：靠近 I，用 am。"],
   ["s", "I can focus ___ in the morning ___ at night.", ["neither / nor", "both / or", "either / nor", "not only / or"], "neither … nor 兩者都不。"],
   ["f", "She can play both the piano ____ the violin.（填一個字）", "and", "both A and B。"],
-  ["f", "「專心」英文是 ____。", "focus", "focus 專心。", "9B2-w"],
+  ["f", "「專心」英文是 ____。", "focus|concentrate", "本課目標字是 focus；concentrate 意思相同，也可以。", "9B2-w"],
   ["f", "Not only Ken but ____ Leo likes soccer.（填一個字）", "also", "not only … but also。"],
   ["t", "「both A and B」當主詞時，動詞一律用複數。", "O", "Both Ken and Mia are tall."],
   ["t", "「Neither he nor I don't like it.」這個句子是正確的。", "X", "neither … nor 已是否定，不能再加 don't。"]
