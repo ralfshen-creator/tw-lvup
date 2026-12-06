@@ -356,7 +356,35 @@
   ${T(330, 52, "45°-45°-90°", "s-text")}${T(330, 74, "1 : 1 : √2", "s-small")}
 </svg>`;
 
+  // ---------- 八上 第5章 累積相對次數折線圖 ----------
+  // labels: true 只用在課文（會標出各點的百分比）；考題用的版本不標數值，要自己從格線讀
+  function ogive(pts, o) {
+    const X = v => 64 + (v - o.x0) * o.ux, Y = p => 216 - p * 1.8;
+    let s = "";
+    for (let p = 0; p <= 100; p += 10) s += L(X(o.x0), Y(p), X(o.x1), Y(p), "s-grid") + T(56, Y(p) + 4, p + "%", "s-small", "end");
+    for (let v = o.x0; v <= o.x1; v += o.step) s += L(X(v), Y(0), X(v), Y(100), "s-grid") + T(X(v), Y(0) + 19, v, "s-small");
+    s += L(X(o.x0), Y(0), X(o.x1) + 8, Y(0), "s-line") + L(X(o.x0), Y(0), X(o.x0), Y(100) - 8, "s-line");
+    s += `<polyline points="${pts.map(([v, p]) => r1(X(v)) + "," + r1(Y(p))).join(" ")}" class="s-accent-line"/>`;
+    pts.forEach(([v, p]) => { s += dot(X(v), Y(p)); if (o.labels && p > 0) s += T(X(v) - 6, Y(p) - 8, p + "%", "s-small", "end"); });
+    const w = X(o.x1) + 24;
+    return `<svg viewBox="0 0 ${w} 262" width="${w}" role="img" aria-label="${o.aria}">${s}${T(66, 18, "累積相對次數", "s-small", "start")}${T((X(o.x0) + X(o.x1)) / 2, 256, o.xlabel, "s-small")}</svg>`;
+  }
+  const ogiveLesson = ogive([[50, 0], [60, 10], [70, 30], [80, 65], [90, 90], [100, 100]],
+    { x0: 50, x1: 100, step: 10, ux: 7, labels: true, aria: "全班 40 人成績的累積相對次數折線圖", xlabel: "成績（分）" });
+  const ogiveQ = ogive([[40, 0], [50, 6], [60, 20], [70, 40], [80, 70], [90, 90], [100, 100]],
+    { x0: 40, x1: 100, step: 10, ux: 6, labels: false, aria: "某校八年級 50 人成績的累積相對次數折線圖", xlabel: "成績（分），每組含下限、不含上限" });
+  // 考題用直方圖：不標各組人數，要自己從格線讀
+  const histQ = (() => {
+    const bins = [2, 6, 9, 5, 3], Y = v => 210 - v * 17;
+    let s = "";
+    for (let v = 0; v <= 10; v++) s += L(56, Y(v), 396, Y(v), "s-grid") + (v % 2 === 0 ? T(48, Y(v) + 4, v, "s-small", "end") : "");
+    bins.forEach((v, i) => { s += `<rect x="${66 + i * 64}" y="${Y(v)}" width="64" height="${v * 17}" class="s-node"/>`; });
+    [0, 20, 40, 60, 80, 100].forEach((v, i) => { s += T(66 + i * 64, 228, v, "s-small"); });
+    s += L(56, 210, 400, 210, "s-line") + L(56, 210, 56, 30, "s-line");
+    return `<svg viewBox="0 0 420 262" width="420" role="img" aria-label="某班每週運動時間的直方圖">${s}${T(60, 22, "人數", "s-small", "start")}${T(230, 254, "每週運動時間（分鐘），每組含下限、不含上限", "s-small")}</svg>`;
+  })();
+
   window.FIG = { fig, plane, specialTri, numberLine, factorTree, balanceEq, coordPlane, twoLines, propGraphs, inequalityLine, barChart, lineSym, threeViews,
     squareArea, pythagoras, histogram, arithDots, linearFunc, exteriorAngle, parallelAngles, quadFamily, similarTri, circleAngles, triCenters,
-    parabola, boxPlot, coinTree, solids };
+    parabola, boxPlot, coinTree, solids, ogiveLesson, ogiveQ, histQ };
 })();
