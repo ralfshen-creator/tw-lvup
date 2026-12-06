@@ -365,7 +365,7 @@
     const c = conceptById(cid);
     const picked = pickForConcept(cid, 6);
     if (!picked.length) return;
-    beginQuiz(withPairs(picked), { mode: "practice", title: "觀念練習：" + c.name, chapters: [c.chapter] });
+    beginQuiz(withPairs(picked), { mode: "practice", title: "觀念練習：" + c.name, chapters: [c.chapter], kind: "concept" });
   }
   function reviewQuiz() {
     const states = allConceptStates();
@@ -397,7 +397,7 @@
       return `<tr><td>${esc(c.name)}<div class="small muted">${esc(c.chapter ? chapterById(c.chapter).title : "")}</div></td>
         <td>${ok}/${ds.length}${unsureOk ? `<div class="small muted">${unsureOk} 題沒把握</div>` : ""}</td>
         <td><span class="tag ${v.cls}">${v.t}</span>${v.tip ? `<div class="small muted">${esc(v.tip)}</div>` : ""}</td>
-        <td>${v.cls === "ok" ? "" : `<a class="btn small ghost" href="#/lesson/${c.chapter}?sec=${c.sec}&from=result">回看</a> <button class="btn small" data-action="concept-quiz" data-c="${esc(cid)}">再練</button>`}</td></tr>`;
+        <td>${v.cls === "ok" ? "" : `<a class="btn small ghost" href="#/lesson/${c.chapter}?sec=${c.sec}&from=result">回看</a> <button class="btn small" data-action="concept-quiz" data-c="${esc(cid)}" title="先出之前答錯的題目，再出新題確認；做到一半可以按「結束練習」">再練</button>`}</td></tr>`;
     }).join("");
     const isTest = r.kind === "mastery";
     return `<div class="card diag">
@@ -1151,6 +1151,9 @@ ${resumeBanner()}
     }).join("");
 
     const isLast = quiz.idx === n - 1;
+    // 練習模式：確認過的題數；全部做完時在哪一題都可以看成績，做到一半也可以先結束（只記已確認的題目）
+    const doneN = quiz.mode === "practice" ? quiz.checked.filter(Boolean).length : 0, allDone = doneN === n;
+    const wrBook = Store.wrong(), markWrong = !quiz.questions.every(x => wrBook[x.id]);
     let actions = "";
     if (quiz.mode === "practice") {
       actions = !checked
@@ -1158,7 +1161,7 @@ ${resumeBanner()}
           ? `<span class="conf-ask small muted">你有把握嗎？</span><button class="btn checkBtn" data-action="check" data-conf="sure" ${given ? "" : "disabled"}>有把握，確認</button>
              <button class="btn ghost checkBtn" data-action="check" data-conf="unsure" ${given ? "" : "disabled"}>不太確定，確認</button>`
           : `<button class="btn checkBtn" data-action="check" ${given ? "" : "disabled"}>確認答案</button>`)
-        : (isLast ? `<button class="btn" data-action="finish">看成績</button>` : `<button class="btn" data-action="next">下一題 →</button>`);
+        : (isLast || allDone ? `<button class="btn" data-action="finish">看成績</button>` : `<button class="btn" data-action="next">下一題 →</button>`);
     } else {
       actions = `${CONF ? `<label class="conf-toggle"><input type="checkbox" data-action="toggle-unsure" ${quiz.conf[quiz.idx] === "unsure" ? "checked" : ""}> 這題我沒把握</label>` : ""}
         ${quiz.idx > 0 ? `<button class="btn ghost" data-action="prev">← 上一題</button>` : ""}
@@ -1169,12 +1172,14 @@ ${resumeBanner()}
     $app.innerHTML = `
 <div class="row"><b>${esc(quiz.title)}</b><span class="muted" id="qPos">第 ${quiz.idx + 1} / ${n} 題</span><span class="spacer"></span>
   ${quiz.timeLimitSec ? `<span class="timer" id="timer">剩餘 ${fmtSec(Math.max(0, quiz.timeLimitSec - Math.floor((Date.now() - quiz.startedAt) / 1000)))}</span>` : ""}
+  ${doneN && !allDone ? `<button class="btn small ghost" data-action="finish-early">結束練習，看成績</button>` : ""}
   <button class="btn small ghost" data-action="quit">放棄</button></div>
+${quiz.kind === "concept" ? `<div class="small muted">之前答錯的題目會先出（標「之前答錯」），再換新題確認是不是真的懂；做到一半也可以按「結束練習」看成績，只算做過的題。</div>` : ""}
 ${quiz.dropped ? `<div class="msg warn small">有 ${quiz.dropped} 題已從題庫刪除，這次測驗略過它們。</div>` : ""}
 <div class="small muted">作答會自動保存，重新整理或離開這一頁後可以回來繼續。</div>
 <div class="progress-dots">${dots}</div>
 <div class="card">
-  <div class="q-head"><span class="tag">${TYPE_NAME[q.type]}</span>${suppTag(q)}${q.type === "multi" ? '<span class="small muted">（可複選）</span>' : ""}
+  <div class="q-head"><span class="tag">${TYPE_NAME[q.type]}</span>${markWrong && wrBook[q.id] ? '<span class="tag bad">之前答錯</span>' : ""}${suppTag(q)}${q.type === "multi" ? '<span class="small muted">（可複選）</span>' : ""}
     <span class="small muted">${esc(chapterLabel(q.chapter))}</span>
     ${q.source && q.source !== "內建練習題" ? `<span class="tag">${esc(q.source)}${q.year ? " " + esc(q.year) : ""}</span>` : ""}</div>
   ${lead}
@@ -1629,6 +1634,12 @@ ${res.questions.slice(0, 5).map(q => `<tr><td>${esc(q.q.slice(0, 50))}</td><td>$
       case "prev": moveTo(quiz.idx - 1); break;
       case "goto": moveTo(+t.dataset.i); break;
       case "finish": finishQuiz(); break;
+      case "finish-early": {
+        const left = quiz.checked.filter(c => !c).length, done = quiz.checked.length - left;
+        if (confirm(`還有 ${left} 題沒做，先結束並看成績嗎？
+只會記錄已經確認的 ${done} 題，沒做的題目不算錯。`)) finishQuiz();
+        break;
+      }
       case "quit": case "discard-quiz":
         if (confirm("確定放棄這次測驗？（不會記錄成績）")) { stopTimer(); quiz = null; Store.clearActiveQuiz(); if (location.hash === "#/quiz") route(); else location.hash = "#/quiz"; }
         break;
