@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>LVUP 同步檢查</title>
+<style>
+:root { --paper: #fff9ee; --ink: #1d1b2f; --soft: #5b5870; --card: #fff; --sun: #ffd43b; --line: #d9d3c3; }
+@media (prefers-color-scheme: dark) { :root { --paper: #17151f; --ink: #f3efe4; --soft: #b4afc4; --card: #232030; --line: #3a3648; } }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--paper); font-size: 16px; line-height: 1.7;
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif; }
+.wrap { max-width: 560px; margin: 0 auto; padding: 18px 14px 40px; }
+h1 { font-size: 20px; margin: 0 0 12px; }
+.card { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px; margin: 0 0 14px; }
+.muted { color: var(--soft); font-size: 14px; }
+ul { list-style: none; padding: 0; margin: 6px 0 0; }
+li { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding: 5px 0; }
+li span:last-child { color: var(--soft); white-space: nowrap; }
+.btn { font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; border: 2px solid var(--ink); border-radius: 10px;
+  padding: 5px 14px; background: var(--card); color: var(--ink); }
+.btn.y { background: var(--sun); color: #1d1b2f; border-color: #1d1b2f; }
+.code { font-family: ui-monospace, Consolas, monospace; font-size: clamp(30px, 11vw, 44px); font-weight: 800; letter-spacing: 4px;
+  text-align: center; margin: 6px 0; user-select: all; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.bad { color: #e03131; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>同步檢查</h1>
+  <div class="card" id="box"><span class="muted">檢查中…</span></div>
+  <div class="card" id="codeBox" hidden></div>
+  <p class="muted"><a href="../index.html">回首頁</a></p>
+</div>
+<script src="../jhs/Math/js/firebase-config.js?v=20261021a"></script>
+<script src="sync.js?v=20261207a"></script>
+</body>
+</html>

@@ -1,26 +1,101 @@
 rules_version = '2';
 
-// LVUP 學習網：每個人只能讀寫自己的學習紀錄。
+// LVUP 學習網：每個人只能讀寫自己的學習紀錄；綁定過的家長帳號可以「唯讀」孩子的紀錄。
 // 資料位置：users/{uid}/sites/{站代號，例如 pc、ma}/keys/{紀錄名稱}
+// 家長綁定：bindCodes/{連線碼}（孩子裝置產生，15 分鐘有效）→ parentLinks/{孩子uid}.parents（家長 uid 清單）
+//           parentOf/{家長uid}.kids（家長自己記住綁了哪些孩子，只有家長本人看得到）
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function signedIn() {
+      return request.auth != null;
+    }
+
     function isOwner(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // 這個人是不是 uid 的家長：parentLinks/{uid}.parents 裡有他
+    function isParentOf(uid) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/parentLinks/$(uid))
+        && request.auth.uid in get(/databases/$(database)/documents/parentLinks/$(uid)).data.parents;
+    }
+
+    // 連線碼有效：是 child 本人產生的，而且還在 15 分鐘內
+    function codeOk(child, code) {
+      return code is string && code.matches('^[A-Z0-9]{8}$')
+        && exists(/databases/$(database)/documents/bindCodes/$(code))
+        && get(/databases/$(database)/documents/bindCodes/$(code)).data.child == child
+        && get(/databases/$(database)/documents/bindCodes/$(code)).data.created + duration.value(15, 'm') > request.time;
     }
 
     match /users/{uid}/sites/{site} {
-      allow read, delete: if isOwner(uid);
+      allow read: if isOwner(uid) || isParentOf(uid);
+      allow delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && site.size() <= 20;
 
       match /keys/{key} {
-        allow read, delete: if isOwner(uid);
-        // 每筆紀錄是一段 JSON 文字，限制大小避免被塞爆
+        allow read: if isOwner(uid) || isParentOf(uid);
+        allow delete: if isOwner(uid);
+        // 每筆紀錄是一段 JSON 文字，限制大小避免被塞爆；只有本人能寫，家長不能改
         allow create, update: if isOwner(uid)
           && key.size() <= 40
           && request.resource.data.v is string
           && request.resource.data.v.size() <= 900000;
       }
+    }
+
+    // 連線碼：只能替自己產生；知道整組碼才讀得到（不能列出全部），15 分鐘後就讀不到
+    match /bindCodes/{code} {
+      allow create: if signedIn()
+        && code.matches('^[A-Z0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['child', 'name', 'created'])
+        && request.resource.data.child == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.created == request.time;
+      allow get: if signedIn()
+        && resource.data.created + duration.value(15, 'm') > request.time;
+      allow delete: if signedIn() && resource.data.child == request.auth.uid;
+    }
+
+    // 綁定關係：只有清單裡的家長讀得到（孩子本人讀不到，也看不出有沒有被綁定）
+    match /parentLinks/{child} {
+      allow get: if signedIn() && request.auth.uid in resource.data.parents;
+      // 第一位家長：拿有效的連線碼建立
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['parents', 'code'])
+        && request.resource.data.parents == [request.auth.uid]
+        && codeOk(child, request.resource.data.code);
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly(['parents', 'code'])
+        && request.resource.data.parents.size() <= 4
+        && (
+          // 第二位家長加入：要有效的連線碼，只能把自己加進去
+          (codeOk(child, request.resource.data.code)
+            && request.resource.data.parents.hasAll(resource.data.parents)
+            && request.auth.uid in request.resource.data.parents
+            && request.resource.data.parents.size() <= resource.data.parents.size() + 1)
+          ||
+          // 家長解除自己的綁定：只能把自己移掉
+          (request.auth.uid in resource.data.parents
+            && !(request.auth.uid in request.resource.data.parents)
+            && resource.data.parents.hasAll(request.resource.data.parents)
+            && request.resource.data.parents.size() == resource.data.parents.size() - 1
+            && request.resource.data.code == resource.data.code)
+        );
+      // 只剩自己一位家長時，解除綁定就整筆刪掉
+      allow delete: if signedIn() && resource.data.parents == [request.auth.uid];
+    }
+
+    // 家長自己的孩子清單（顯示名稱），只有家長本人能讀寫
+    match /parentOf/{puid} {
+      allow read, delete: if isOwner(puid);
+      allow create, update: if isOwner(puid)
+        && request.resource.data.keys().hasOnly(['kids'])
+        && request.resource.data.kids is map
+        && request.resource.data.kids.size() <= 8;
     }
 
     // 其他位置一律不開放
