@@ -1,0 +1,70 @@
+/* 學習診斷功能（2026-12-07）：例題逐步看、換你試試、找錯誤、分步題、有沒有把握、觀念燈號、版本對照 */
+.hid { display: none !important; }
+
+/* ---------- 課文：例題、換你試試、找錯誤 ---------- */
+.ex-card, .try-card {
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 14px 0;
+  background: var(--bg);
+}
+.try-card { border-style: dashed; border-color: var(--primary); }
+.ex-head { margin-bottom: 6px; }
+.ex-q { margin: 6px 0 8px; line-height: 1.7; }
+.ex-steps { margin: 6px 0; padding-left: 1.6em; }
+.ex-steps li { margin: 8px 0; line-height: 1.7; }
+.ex-why { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.ex-ans { padding: 8px 12px; border-radius: 8px; background: var(--ok-soft); color: var(--text); margin-top: 6px; }
+.ex-ctl { margin-top: 8px; gap: 8px; }
+.try-in { width: 100%; max-width: 260px; }
+.spot-lines { padding-left: 1.6em; margin: 8px 0; }
+.spot-lines li { margin: 6px 0; }
+.spot-line {
+  width: 100%; text-align: left; font: inherit; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; line-height: 1.6;
+}
+.spot-line:hover { border-color: var(--primary); }
+.spot-line.right { border-color: var(--ok); background: var(--ok-soft); }
+.spot-line.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.spot-line:disabled { cursor: default; }
+.box.why { border-color: var(--bad); background: var(--bad-soft); }
+
+/* ---------- 測驗：分步題、上一題、有沒有把握 ---------- */
+.steps-q { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.step-row { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.step-row.right { border-color: var(--ok); background: var(--ok-soft); }
+.step-row.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.step-label { display: block; margin-bottom: 6px; line-height: 1.6; }
+.step-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.step-in input { flex: 1 1 160px; max-width: 320px; }
+.step-mark { font-size: 14px; }
+.lead-q { border-left: 4px solid var(--line); padding: 6px 10px; margin-bottom: 10px; color: var(--muted); }
+.conf-ask { width: 100%; }
+.conf-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px dashed var(--warn); border-radius: 8px; color: var(--warn); }
+
+/* ---------- 觀念燈號 ---------- */
+.concept-list { display: flex; flex-direction: column; gap: 6px; }
+.concept-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  padding: 6px 0; border-bottom: 1px dashed var(--line);
+}
+.concept-row:last-child { border-bottom: 0; }
+.c-light { flex: 0 0 6.5em; }
+.c-name { flex: 1 1 10em; min-width: 0; }
+.c-marks { font-size: 13px; white-space: nowrap; }
+.mk { display: inline-block; min-width: 1.6em; text-align: center; border-radius: 4px; margin-left: 2px; }
+.mk.y { color: var(--ok); background: var(--ok-soft); }
+.mk.n { color: var(--bad); background: var(--bad-soft); }
+.light { font-size: 13px; white-space: nowrap; }
+.light.bad { color: var(--bad); }
+.light.warn { color: var(--warn); }
+.light.ok { color: var(--ok); }
+.light.due { color: var(--primary); }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.diag table td, .refs table td, .vtable td { vertical-align: top; }
+.vtable td, .vtable th { min-width: 9em; }
+.refs th { white-space: nowrap; text-align: left; padding-right: 10px; vertical-align: top; }
+
+@media (max-width: 600px) {
+  .ex-card, .try-card { padding: 10px; }
+  .conf-ask + .btn, .conf-ask ~ .btn { flex: 1 1 auto; }
+}

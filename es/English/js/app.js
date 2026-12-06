@@ -1,7 +1,9 @@
 (function () {
   const $app = document.getElementById("app");
   const LETTERS = ["A", "B", "C", "D", "E", "F"];
-  const TYPE_NAME = { single: "單選", multi: "多選", tf: "是非", fill: "填充" };
+  const TYPE_NAME = { single: "單選", multi: "多選", tf: "是非", fill: "填充", steps: "分步" };
+  // 分步題：每一步一個空格，作答內容用這個分隔字元串起來存
+  const SEP = "\u001f";
   // 課本版本（例如翰林、康軒）；國小沒有會考時 SITE.capRange 留空，首頁就不出現「會考」目標
   const PUB = window.SITE.publisher || "翰林";
   // 「公式」這個詞只適合數學、理化；社會、國小自然用 SITE.formulasName（例如「重點」）
@@ -18,6 +20,13 @@
   // ================= 資料工具 =================
   const SITE = window.SITE || {};
   const TERM_INFO = SITE.terms;
+  // 學習診斷功能（數學、理化先開）：作答時標記有沒有把握、觀念燈號、通關測驗、間隔複習
+  const CONF = !!SITE.confidence;
+  const MASTERY = !!SITE.mastery;
+  // 分步題的標準答案：由每一步的第一個答案組成
+  (window.BUILTIN_QUESTIONS || []).forEach(q => {
+    if (q.type === "steps" && !q.answer) q.answer = q.steps.map(s => String(s.answer).split("|")[0]).join(SEP);
+  });
   function allChapters() {
     const list = [];
     CURRICULUM.terms.forEach(t => t.chapters.forEach(c =>
@@ -66,15 +75,18 @@
   }
 
   // 「讀完」= 學生自己勾選讀完；「已掌握」= 這章答過 10 題次以上且正確率 80% 以上
+  // 有觀念燈號的站（SITE.mastery）：本章每個觀念都亮綠燈（或藍燈）才算已掌握
   const MASTER_MIN = 10, MASTER_PCT = 80;
   function chapterStatus(cid, cs, read, visits) {
     const s = cs[cid];
+    const cl = MASTERY ? conceptsOf(cid) : [];
+    const byConcept = cl.length ? (st => cl.every(x => ["ok", "due"].includes(st[x.id].key)))(allConceptStates()) : null;
     return {
       read: !!read[cid],
       visited: visits[cid] || null,
       seen: s ? s.seen : 0,
       pct: s ? pct(s.correct, s.seen) : null,
-      mastered: !!(s && s.seen >= MASTER_MIN && pct(s.correct, s.seen) >= MASTER_PCT),
+      mastered: byConcept !== null ? byConcept : !!(s && s.seen >= MASTER_MIN && pct(s.correct, s.seen) >= MASTER_PCT),
       weak: !!(s && s.seen >= 5 && pct(s.correct, s.seen) < 60)
     };
   }
@@ -102,11 +114,29 @@
     return `#/lesson/${info.chapter.id}?${info.concept ? "sec=" + info.concept.sec + "&" : ""}from=${from}`;
   }
   // 解析區：答錯時給常見錯誤 + 回看觀念；答對時給相關觀念
-  function explainBlock(q, ok, from) {
+  // 選錯的選項（或填錯的常見答案）各自代表哪一種想法：題目用 why 欄位寫，例如 why: { B: "…" }、填充題 why: { "-5": "…" }
+  function whyBlock(q, given) {
+    if (!given || isCorrect(q, given)) return "";
+    const out = [];
+    const add = (label, text) => { if (text) out.push(`<div class="box why"><b>${esc(label)}</b>　${rich(text)}</div>`); };
+    const byFill = (why, g) => { if (!why || !g) return ""; const k = Object.keys(why).find(x => normFill(x) === normFill(g)); return k ? why[k] : ""; };
+    if (q.type === "steps") {
+      const g = given.split(SEP);
+      q.steps.forEach((s, k) => { if (!stepOk(q, k, g[k])) add(`第 ${k + 1} 步你寫 ${(g[k] || "").trim() || "（空白）"}`, byFill(s.why, (g[k] || "").trim())); });
+    } else if (q.why) {
+      if (q.type === "fill") add(`你寫 ${given}`, byFill(q.why, given));
+      else if (q.type === "multi") {
+        given.split("").filter(k => !q.answer.includes(k)).forEach(k => add(`你多選了 (${k})`, q.why[k]));
+        q.answer.split("").filter(k => !given.includes(k)).forEach(k => add(`你漏選了 (${k})`, q.why["!" + k]));
+      } else add(q.type === "tf" ? `你答 ${given === "O" ? "對" : "錯"}` : `你選 (${given})`, q.why[given]);
+    }
+    return out.join("");
+  }
+  function explainBlock(q, ok, from, given) {
     const info = conceptInfo(q);
     const href = lessonHref(q, from);
     const where = info.concept ? `${esc(info.concept.name)}（${esc(chapterLabel(q.chapter))} › ${esc(info.secTitle)}）` : esc(chapterLabel(q.chapter));
-    return `${q.explain ? `<div class="box"><b>解析</b>　${rich(q.explain)}</div>` : ""}
+    return `${!ok ? whyBlock(q, given) : ""}${q.explain ? `<div class="box"><b>解析</b>　${rich(q.explain)}</div>` : ""}
       ${!ok && info.concept && info.concept.pitfall ? `<div class="box warn"><b>常見錯誤</b>　${esc(info.concept.pitfall)}</div>` : ""}
       ${href ? `<div class="row small" style="margin-top:6px"><a class="btn small ${ok ? "ghost" : ""}" href="${href}">📖 ${ok ? "相關觀念" : "回看這個觀念"}：${where}</a></div>` : ""}`;
   }
@@ -203,17 +233,226 @@
     const want = { "fraction-simplest": "最簡分數", "decimal": "小數" }[q.answerFormat] || q.formatName || "題目指定的寫法";
     return `你的答案數值相等，但題目要求寫成${want}。`;
   }
+  // 分步題第 k 步是否正確（每一步可以有自己的 answerFormat）
+  function stepOk(q, k, g) {
+    const s = q.steps[k];
+    g = String(g == null ? "" : g).trim();
+    return !!g && String(s.answer).split("|").some(a => fillMatches(Object.assign({}, q, { answerFormat: s.answerFormat || q.answerFormat }), a, g));
+  }
   function isCorrect(q, given) {
     if (given == null || given === "") return false;
+    if (q.type === "steps") { const g = given.split(SEP); return q.steps.every((s, k) => stepOk(q, k, g[k])); }
     if (q.type === "fill") return q.answer.split("|").some(a => fillMatches(q, a, given));
     if (q.type === "multi") return given.split("").sort().join("") === q.answer;
     return given === q.answer;
   }
   function answerText(q, a) {
     if (a == null || a === "") return "（未作答）";
+    if (q.type === "steps") return a.split(SEP).map((x, k) => `(${k + 1}) ${x.trim() || "空白"}`).join("　");
     if (q.type === "tf") return a === "O" ? "O（對）" : "X（錯）";
     if (q.type === "fill") return a.split("|")[0];
     return a.split("").join("、");
+  }
+
+  // ================= 觀念掌握（SITE.mastery）=================
+  // 每個觀念看最近幾次作答：
+  //   已掌握 = 最近 2～3 次（有 3 次以上就看最近 3 次）都答對、都有把握，而且至少是 2 道不同的題目（換題也會，不是背答案）
+  //   有誤解 = 最近 4 次裡有「很有把握卻答錯」
+  //   要加強 = 最近 4 次答對不到一半；還不穩 = 其他有練過的情況
+  // 掌握後隔 1、7、30、90 天各再考一次（間隔複習），到期顯示「該複習了」
+  const REVIEW_DAYS = [1, 7, 30, 90];
+  const LIGHT = {
+    none: { icon: "⚪", name: "還沒練", cls: "" },
+    weak: { icon: "🔴", name: "要加強", cls: "bad" },
+    mis: { icon: "🔴", name: "有誤解", cls: "bad" },
+    shaky: { icon: "🟡", name: "還不穩", cls: "warn" },
+    ok: { icon: "🟢", name: "已掌握", cls: "ok" },
+    due: { icon: "🔵", name: "該複習了", cls: "due" }
+  };
+  let cidCache = null;
+  function cidOf(q) {
+    if (!cidCache) cidCache = {};
+    if (!(q.id in cidCache)) { const c = window.conceptOf ? window.conceptOf(q) : null; cidCache[q.id] = c ? c.id : ""; }
+    return cidCache[q.id];
+  }
+  function conceptsOf(chId) { return (window.CONCEPTS || {})[chId] || []; }
+  function conceptById(cid) {
+    const all = window.CONCEPTS || {};
+    for (const ch in all) { const c = all[ch].find(x => x.id === cid); if (c) return Object.assign({ chapter: ch }, c); }
+    return null;
+  }
+  function conceptQuestions(cid) { return Store.allQuestions().filter(q => !q.supplement && cidOf(q) === cid); }
+  function conceptEvents() {
+    const byId = {}; Store.allQuestions().forEach(q => { byId[q.id] = q; });
+    const ev = {};
+    Store.attempts().forEach(a => (a.details || []).forEach(d => {
+      const q = byId[d.qid]; if (!q) return;
+      const cid = cidOf(q); if (!cid) return;
+      (ev[cid] = ev[cid] || []).push({ qid: d.qid, correct: !!d.correct, conf: d.conf || "", date: a.date });
+    }));
+    return ev;
+  }
+  function conceptState(cid, evs, entry) {
+    if (!evs || !evs.length) return { key: "none", n: 0 };
+    const last4 = evs.slice(-4), last3 = evs.slice(-3);
+    const bank = new Set(conceptQuestions(cid).map(q => q.id)).size;
+    const mastered = last3.length >= 2 && last3.every(e => e.correct && e.conf !== "unsure") &&
+      new Set(last3.map(e => e.qid)).size >= Math.min(2, Math.max(1, bank));
+    const okN = last4.filter(e => e.correct).length;
+    let key;
+    if (mastered) key = entry && entry.stage >= 0 && entry.due && new Date(entry.due) <= new Date() ? "due" : "ok";
+    else if (last4.some(e => !e.correct && e.conf === "sure")) key = "mis";
+    else if (okN * 2 < last4.length) key = "weak";
+    else key = "shaky";
+    return { key, mastered, n: evs.length, recent: evs.slice(-5) };
+  }
+  function addDays(d, n) { return new Date(d.getTime() + n * 86400000).toISOString(); }
+  function updateMastery(result) {
+    if (!MASTERY) return;
+    const now = new Date(), ev = conceptEvents(), m = Store.mastery();
+    const byId = {}; Store.allQuestions().forEach(q => { byId[q.id] = q; });
+    const touched = {};
+    result.details.forEach(d => { const q = byId[d.qid]; const cid = q && cidOf(q); if (cid) (touched[cid] = touched[cid] || []).push(d); });
+    Object.keys(touched).forEach(cid => {
+      const st = conceptState(cid, ev[cid], null), e = m[cid], mine = touched[cid];
+      const stamp = now.toISOString();
+      if (st.mastered) {
+        if (!e || e.stage < 0) m[cid] = { stage: 0, due: addDays(now, REVIEW_DAYS[0]), updated: stamp };
+        else if (new Date(e.due) <= now && mine.every(d => d.correct && d.conf !== "unsure")) {
+          const s = Math.min(e.stage + 1, REVIEW_DAYS.length - 1);
+          m[cid] = { stage: s, due: addDays(now, REVIEW_DAYS[s]), updated: stamp };
+        }
+      } else if (e && e.stage >= 0 && mine.some(d => !d.correct)) {
+        m[cid] = { stage: -1, due: "", updated: stamp };   // 掌握後又答錯：回到練習，重新累積
+      }
+    });
+    Store.saveMastery(m);
+    stateCache = null;
+  }
+  // 同一個畫面裡會用很多次，算一次就好；換頁或交卷時清掉
+  let stateCache = null;
+  function allConceptStates() {
+    if (stateCache) return stateCache;
+    const ev = conceptEvents(), m = Store.mastery(), out = {};
+    Object.keys(window.CONCEPTS || {}).forEach(ch => conceptsOf(ch).forEach(c => { out[c.id] = conceptState(c.id, ev[c.id], m[c.id]); }));
+    return (stateCache = out);
+  }
+  function lightTag(st) { const L = LIGHT[st.key]; return `<span class="light ${L.cls}" title="${L.name}">${L.icon} ${L.name}</span>`; }
+  function recentMarks(st) {
+    return (st.recent || []).map(e => `<span class="mk ${e.correct ? "y" : "n"}" title="${e.correct ? "答對" : "答錯"}${e.conf === "unsure" ? "（沒把握）" : e.conf === "sure" ? "（有把握）" : ""}">${e.correct ? "✔" : "✘"}${e.conf === "unsure" ? "?" : !e.correct && e.conf === "sure" ? "!" : ""}</span>`).join("");
+  }
+  // 依觀念出題：優先沒做過、答錯過的題目，並盡量換不同類型（計算、觀念、生活、圖表）
+  function pickForConcept(cid, n) {
+    const st = Store.qstats(), wr = Store.wrong();
+    const pool = shuffle(conceptQuestions(cid).filter(q => !q.follows));
+    const score = q => (wr[q.id] ? 0 : !st[q.id] ? 1 : 2 + st[q.id].correct / st[q.id].seen);
+    pool.sort((a, b) => score(a) - score(b));
+    const out = [], kinds = new Set();
+    pool.forEach(q => { if (out.length < n && !kinds.has(q.kind || q.type)) { out.push(q); kinds.add(q.kind || q.type); } });
+    pool.forEach(q => { if (out.length < n && !out.includes(q)) out.push(q); });
+    return out;
+  }
+  function masteryTest(chId) {
+    const ch = chapterById(chId);
+    let picked = [];
+    // 觀念多的章節每個觀念出 2 題，避免一次考太久
+    const per = conceptsOf(chId).length >= 6 ? 2 : 3;
+    conceptsOf(chId).forEach(c => { picked = picked.concat(pickForConcept(c.id, per)); });
+    if (!picked.length) { alert("這一章還沒有可以出的題目。"); return; }
+    beginQuiz(withPairs(shuffle(picked)), { mode: "exam", title: "通關測驗：" + ch.title, chapters: [chId], kind: "mastery" });
+  }
+  function conceptQuiz(cid) {
+    const c = conceptById(cid);
+    const picked = pickForConcept(cid, 6);
+    if (!picked.length) return;
+    beginQuiz(withPairs(picked), { mode: "practice", title: "觀念練習：" + c.name, chapters: [c.chapter] });
+  }
+  function reviewQuiz() {
+    const states = allConceptStates();
+    const due = Object.keys(states).filter(id => states[id].key === "due");
+    let picked = [];
+    due.forEach(cid => { picked = picked.concat(pickForConcept(cid, 2)); });
+    if (!picked.length) return;
+    beginQuiz(withPairs(shuffle(picked)), { mode: "practice", title: "間隔複習", chapters: Array.from(new Set(picked.map(q => q.chapter))), kind: "review" });
+  }
+  // 成績頁：依觀念看這次的表現
+  function diagnosisHtml(r, byId) {
+    const groups = {};
+    r.details.forEach(d => { const q = byId[d.qid]; const cid = q && cidOf(q); if (cid) (groups[cid] = groups[cid] || []).push(d); });
+    const ids = Object.keys(groups);
+    if (!ids.length) return "";
+    const pairNotes = r.details.filter(d => byId[d.qid].follows).map(d => {
+      const lead = r.details.find(x => x.qid === byId[d.qid].follows);
+      return lead && lead.correct && !d.correct ? `<li>「${esc(plain(byId[lead.qid].q).slice(0, 30))}…」答案對了，但<b>理由選錯</b>：可能是猜對，或觀念只記住結論、還沒真正理解原因。</li>` : "";
+    }).filter(Boolean);
+    let pass = 0;
+    const rows = ids.map(cid => {
+      const ds = groups[cid], c = conceptById(cid) || { name: cid, sec: 0, chapter: "" };
+      const ok = ds.filter(d => d.correct).length, sureWrong = ds.filter(d => !d.correct && d.conf === "sure").length, unsureOk = ds.filter(d => d.correct && d.conf === "unsure").length;
+      let v;
+      if (ok === ds.length && !unsureOk) { v = { t: "過關", cls: "ok" }; pass++; }
+      else if (sureWrong) v = { t: "有誤解", cls: "bad", tip: "很有把握卻答錯，代表觀念想錯了。回課文重讀這一節，特別看「易錯」。" };
+      else if (ok * 2 >= ds.length) v = { t: "還不穩", cls: "warn", tip: unsureOk ? "有答對但不太確定，再練幾題確認。" : "大致懂了，錯的那題看解析。" };
+      else v = { t: "要加強", cls: "bad", tip: "先回課文看例題，再做觀念練習。" };
+      return `<tr><td>${esc(c.name)}<div class="small muted">${esc(c.chapter ? chapterById(c.chapter).title : "")}</div></td>
+        <td>${ok}/${ds.length}${unsureOk ? `<div class="small muted">${unsureOk} 題沒把握</div>` : ""}</td>
+        <td><span class="tag ${v.cls}">${v.t}</span>${v.tip ? `<div class="small muted">${esc(v.tip)}</div>` : ""}</td>
+        <td>${v.cls === "ok" ? "" : `<a class="btn small ghost" href="#/lesson/${c.chapter}?sec=${c.sec}&from=result">回看</a> <button class="btn small" data-action="concept-quiz" data-c="${esc(cid)}">再練</button>`}</td></tr>`;
+    }).join("");
+    const isTest = r.kind === "mastery";
+    return `<div class="card diag">
+  <h2 style="margin-top:0">🔍 觀念診斷${isTest ? (pass === ids.length ? "：通關 🎉" : `：${pass} / ${ids.length} 個觀念過關`) : ""}</h2>
+  <p class="small muted">「過關」= 這個觀念的題目全對而且有把握。${isTest ? "全部觀念都過關，這一章才算通關；沒過的觀念先回看、再練，過幾天再考一次。" : ""}</p>
+  <div class="table-wrap"><table><tr><th>觀念</th><th>答對</th><th>判斷</th><th></th></tr>${rows}</table></div>
+  ${pairNotes.length ? `<div class="box warn small"><b>兩段式題提醒</b><ul>${pairNotes.join("")}</ul></div>` : ""}
+</div>`;
+  }
+  // 課程頁上方：本章觀念燈號 + 通關測驗
+  function conceptPanel(c) {
+    const list = conceptsOf(c.id);
+    if (!MASTERY || !list.length) return "";
+    const states = allConceptStates();
+    const passed = list.filter(x => ["ok", "due"].includes(states[x.id].key)).length;
+    return `<section class="card concept-panel" id="sec-concepts"><h3 style="margin-top:0">🚦 本章觀念燈號　<span class="small muted">${passed} / ${list.length} 已掌握</span></h3>
+  <div class="concept-list">${list.map(x => { const st = states[x.id]; return `<div class="concept-row">
+    <span class="c-light">${lightTag(st)}</span>
+    <a class="c-name" href="javascript:void 0" data-action="scroll" data-target="sec-${x.sec}">${esc(x.name)}</a>
+    <span class="c-marks">${recentMarks(st)}</span>
+    <button class="btn small ghost" data-action="concept-quiz" data-c="${esc(x.id)}">練這個</button></div>`; }).join("")}</div>
+  <div class="row" style="margin-top:10px"><button class="btn" data-action="mastery-test" data-ch="${c.id}">🏁 本章通關測驗</button>
+    <span class="small muted">每個觀念出 2～3 題、換不同角度考，交卷後才看答案。全對而且有把握才算過關。</span></div>
+  <details class="small muted" style="margin-top:6px"><summary>燈號怎麼算？</summary>
+    🟢 已掌握：最近 2～3 次都答對、都有把握，而且是不同的題目（換題也會）。🔵 該複習了：掌握後隔 1、7、30、90 天要再考一次。🟡 還不穩：有對有錯，或答對但沒把握。🔴 要加強／有誤解：最近答對不到一半，或很有把握卻答錯。<br>
+    ✔ 答對、✘ 答錯；? 表示沒把握，! 表示很有把握卻錯（最需要回頭看）。</details>
+</section>`;
+  }
+  // 首頁：今天要複習、需要加強的觀念
+  function masteryHomeCard() {
+    if (!MASTERY) return "";
+    const states = allConceptStates();
+    const ids = Object.keys(states);
+    const due = ids.filter(id => states[id].key === "due");
+    const bad = ids.filter(id => ["mis", "weak"].includes(states[id].key)).slice(0, 5);
+    if (!due.length && !bad.length) return "";
+    return `<div class="card exam-card">
+  ${due.length ? `<h3 style="margin-top:0">🔵 今天該複習的觀念（${due.length} 個）</h3>
+  <p class="small muted">之前已經掌握的觀念，隔一段時間再考一次，還會才是真的懂。</p>
+  <button class="btn" data-action="review-quiz">開始間隔複習</button>` : ""}
+  ${bad.length ? `<h3>🔴 需要加強的觀念</h3>${bad.map(id => { const c = conceptById(id); return `<div class="row" style="margin:6px 0">
+    ${lightTag(states[id])}<span>${esc(c.name)}<span class="small muted">（${esc(chapterById(c.chapter).title)}）</span></span><span class="spacer"></span>
+    <a class="btn small ghost" href="#/lesson/${c.chapter}?sec=${c.sec}">回看</a><button class="btn small" data-action="concept-quiz" data-c="${esc(id)}">練這個</button></div>`; }).join("")}` : ""}
+</div>`;
+  }
+  // 學習紀錄頁：各章觀念掌握（給家長看）
+  function masteryStatsHtml() {
+    if (!MASTERY) return "";
+    const states = allConceptStates();
+    const chs = allChapters().filter(c => conceptsOf(c.id).some(x => states[x.id].key !== "none"));
+    return `<h2>觀念掌握</h2>
+<div class="card small muted">每個觀念最近 5 次作答：✔ 答對、✘ 答錯；? 沒把握、! 很有把握卻答錯。🟢 已掌握要「最近 2～3 次都對、有把握、換題也會」。</div>
+${chs.length ? chs.map(c => `<div class="card"><h3 style="margin-top:0"><a href="#/lesson/${c.id}">${esc(chapterLabel(c.id))}</a></h3>
+  ${conceptsOf(c.id).map(x => { const st = states[x.id]; return `<div class="concept-row"><span class="c-light">${lightTag(st)}</span><span class="c-name">${esc(x.name)}</span><span class="c-marks">${recentMarks(st)}</span></div>`; }).join("")}</div>`).join("")
+    : '<div class="card"><span class="muted">還沒有作答紀錄。</span></div>'}`;
   }
 
   // ================= 首頁 =================
@@ -236,7 +475,8 @@
     Object.values(st).forEach(s => { seen += s.seen; correct += s.correct; });
     const wrongCount = Object.keys(Store.wrong()).length;
     const cs = chapterStats();
-    const weak = Object.keys(cs).filter(id => cs[id].seen >= 3)
+    // 有觀念燈號的站改看上面的「需要加強的觀念」，不再用整章正確率排名
+    const weak = MASTERY ? [] : Object.keys(cs).filter(id => cs[id].seen >= 3)
       .sort((a, b) => cs[a].correct / cs[a].seen - cs[b].correct / cs[b].seen).slice(0, 3);
 
     $app.innerHTML = `
@@ -247,6 +487,7 @@ ${resumeBanner()}
   <div class="seg-row"><span class="seg-label">學期</span>${seg("half", "上", "上學期", p.half)}${seg("half", "下", "下學期", p.half)}</div>
   <div class="seg-row"><span class="seg-label">目標</span>${Object.keys(GOALS).map(g => seg("goal", g, GOALS[g], p.goal)).join("")}</div>
 </div>
+${masteryHomeCard()}
 ${planHtml(p)}
 <div class="grid">
   <div class="card"><div class="muted">已作答題數</div><div class="stat-big">${seen}</div><div class="small muted">共測驗 ${Store.attempts().length} 次</div></div>
@@ -264,7 +505,7 @@ ${weak.length ? `
      <a class="btn small" href="#/quiz?ch=${id}&purpose=core">練習</a></div>`).join("")}
 </div>` : ""}
 <div class="card small muted">
-  <b>讀完</b> = 你在章節最後勾選「我讀完這一章了」；<b>已掌握</b> = 這一章答過 ${MASTER_MIN} 題次以上、正確率 ${MASTER_PCT}% 以上。讀完不等於已掌握，要用測驗確認。<br>
+  <b>讀完</b> = 你在章節最後勾選「我讀完這一章了」；<b>已掌握</b> = ${MASTERY ? "這一章每個觀念都亮綠燈（最近 2～3 次都答對、有把握、換題也會）" : `這一章答過 ${MASTER_MIN} 題次以上、正確率 ${MASTER_PCT}% 以上`}。讀完不等於已掌握，要用測驗確認。<br>
   題庫目前共 <b>${Store.allQuestions().length}</b> 題（內建 ${BUILTIN_QUESTIONS.length} 題、匯入 ${Store.imported().length} 題）。學校考卷可以到 <a href="#/bank">題庫 / 匯入</a> 加進來。
 </div>`;
   }
@@ -354,7 +595,8 @@ ${weak.length ? `
     const read = Store.read(), visits = Store.visits(), cs = chapterStats();
     $app.innerHTML = `<h1>課程</h1>
 <p class="muted">${SITE.lessonsIntro}</p>
-<p class="small muted">${SITE.versionNote || ""}</p>${SITE.lessonsExtra || ""}` +
+<p class="small muted">${SITE.versionNote || ""}</p>${SITE.lessonsExtra || ""}
+${window.VERSIONS ? `<p><a class="btn small ghost" href="#/versions">📚 翰林、康軒、南一章節對照表</a></p>` : ""}` +
       CURRICULUM.terms.map(t => `
 <div class="term"><h2>${esc(t.name)}</h2><div class="grid">
 ${t.chapters.map(c => `
@@ -394,6 +636,7 @@ ${hasSupp(c) ? `<div class="small muted" style="margin-bottom:12px">📘 本章�
 <div class="lesson-layout">
   <aside class="toc card">
     ${c.checklist ? `<a href="javascript:void 0" data-action="scroll" data-target="sec-check">必會重點</a>` : ""}
+    ${MASTERY && conceptsOf(c.id).length ? `<a href="javascript:void 0" data-action="scroll" data-target="sec-concepts">觀念燈號・通關</a>` : ""}
     ${c.sections.map((s, k) => `<a href="javascript:void 0" data-action="scroll" data-target="sec-${k}">${esc(s.title)}</a>`).join("")}
     ${c.formulas && c.formulas.length ? `<a href="javascript:void 0" data-action="scroll" data-target="sec-f">本章${esc(FNAME)}</a>` : ""}
   </aside>
@@ -401,12 +644,14 @@ ${hasSupp(c) ? `<div class="small muted" style="margin-bottom:12px">📘 本章�
     ${c.checklist ? `<section class="card exam-card" id="sec-check"><h3 style="margin-top:0">✅ 這一章必會</h3>
       <ul class="checklist">${c.checklist.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
       <div class="small muted">讀完下面的內容後回來對照，每一項都能說出來就準備好了。</div></section>` : ""}
-    ${c.sections.map((s, k) => `<section class="card" id="sec-${k}" data-sec="${k}"><h3 style="margin-top:0">${esc(s.title)}</h3>${s.html}</section>`).join("")}
+    ${conceptPanel(c)}
+    ${c.sections.map((s, k) => `<section class="card" id="sec-${k}" data-sec="${k}"><h3 style="margin-top:0">${esc(s.title)}</h3>${s.html}${sectionExtras(c, k, s)}</section>`).join("")}
     ${c.formulas && c.formulas.length ? `<section class="card" id="sec-f"><h3 style="margin-top:0">本章${esc(FNAME)}</h3>
       <div class="formula-list">${c.formulas.map(f => `<div class="formula-item"><b>${esc(f.name)}</b><div class="f">${esc(f.f)}</div><div class="small muted">${esc(f.note)}</div></div>`).join("")}</div></section>` : ""}
+    ${chapterRefs(c)}
     <div class="card row">
       <label><input type="checkbox" data-action="mark-read" data-id="${c.id}" ${read[c.id] ? "checked" : ""}> 我讀完這一章了</label>
-      <span class="small muted">（讀完不等於已掌握：這章答過 ${MASTER_MIN} 題次以上、正確率 ${MASTER_PCT}% 以上才算已掌握）</span>
+      <span class="small muted">（讀完不等於已掌握：${MASTERY && conceptsOf(c.id).length ? "本章每個觀念都亮綠燈才算已掌握，可以用上面的通關測驗確認" : `這章答過 ${MASTER_MIN} 題次以上、正確率 ${MASTER_PCT}% 以上才算已掌握`}）</span>
       <span class="spacer"></span>
       <a class="btn" href="#/quiz?ch=${c.id}&purpose=core">練習本章（${esc(PUB)}核心 ${qCount} 題）</a>
     </div>
@@ -431,6 +676,76 @@ ${hasSupp(c) ? `<div class="small muted" style="margin-bottom:12px">📘 本章�
       }, { rootMargin: "-30% 0px -60% 0px" });
       document.querySelectorAll(".lesson-body section[data-sec]").forEach(s => lessonObserver.observe(s));
     }
+  }
+
+  // ---------- 課文裡的互動：例題逐步看、換你試試、找錯誤 ----------
+  // 這些內容由網站自己撰寫（data/curriculum*.js），和 sections[].html 一樣直接當 HTML 顯示
+  const LESSON_ITEMS = {};
+  function sectionExtras(c, k, s) {
+    let h = "";
+    (s.examples || []).forEach((ex, i) => {
+      h += `<div class="ex-card">
+  <div class="ex-head"><b>📝 例題${s.examples.length > 1 ? " " + (i + 1) : ""}</b>${ex.title ? "　" + ex.title : ""}</div>
+  ${ex.figure || ""}<div class="ex-q">${ex.q}</div>
+  <ol class="ex-steps">${ex.steps.map(st => `<li class="hid"><div>${st[0]}</div>${st[1] ? `<div class="ex-why">💡 ${st[1]}</div>` : ""}</li>`).join("")}</ol>
+  <div class="ex-ans hid"><b>答</b>　${ex.ans}</div>
+  <div class="row ex-ctl"><button class="btn small" data-action="ex-next">看第 1 步 ▸</button><button class="btn small ghost" data-action="ex-all">全部顯示</button>
+    <span class="small muted">每一步先自己想「接下來要做什麼」，再按。</span></div>
+</div>`;
+    });
+    (s.tryit || []).forEach((t, i) => {
+      const key = `${c.id}|${k}|t${i}`; LESSON_ITEMS[key] = t;
+      const opts = t.type === "tf" ? [["O", "O　對"], ["X", "X　錯"]] : (t.options || []).map((o, j) => [LETTERS[j], o]);
+      h += `<div class="try-card" data-key="${esc(key)}">
+  <div class="ex-head"><b>✋ 換你試試</b></div><div class="ex-q">${t.q}</div>
+  ${t.type === "fill"
+    ? `<div class="row"><input type="text" class="try-in" placeholder="輸入答案" autocomplete="off"><button class="btn small" data-action="try-fill">確認</button></div>`
+    : `<div class="options">${opts.map(([kk, o]) => `<button class="opt" data-action="try-choose" data-k="${kk}">${t.type === "tf" ? "" : `<span class="key">(${kk})</span>`}<span>${o}</span></button>`).join("")}</div>`}
+  <div class="try-fb"></div></div>`;
+    });
+    (s.spot || []).forEach((sp, i) => {
+      const key = `${c.id}|${k}|s${i}`; LESSON_ITEMS[key] = sp;
+      h += `<div class="try-card spot-card" data-key="${esc(key)}">
+  <div class="ex-head"><b>🔎 找錯誤</b>　${sp.q}</div>
+  <div class="small muted">點你認為「開始出錯」的那一行。</div>
+  <ol class="spot-lines">${sp.lines.map((l, j) => `<li><button class="spot-line" data-action="spot" data-j="${j}">${l}</button></li>`).join("")}</ol>
+  <div class="try-fb"></div></div>`;
+    });
+    return h;
+  }
+  function tryFeedback(card, ok, item, given) {
+    const fb = card.querySelector(".try-fb");
+    const why = !ok && item.why ? (item.type === "fill"
+      ? (Object.keys(item.why).find(x => normFill(x) === normFill(given)) ? item.why[Object.keys(item.why).find(x => normFill(x) === normFill(given))] : "")
+      : item.why[given]) : "";
+    fb.innerHTML = ok
+      ? `<div class="msg ok">✔ 對了！</div>${item.explain ? `<div class="box">${item.explain}</div>` : ""}`
+      : `<div class="msg bad">✘ 再想想${item.hint ? "：" + item.hint : "，可以往上看例題。"}</div>${why ? `<div class="box why">${why}</div>` : ""}`;
+  }
+  // 章節最後：其他版本對照、延伸資源（data/versions.js）
+  function chapterRefs(c) {
+    const V = (window.VERSIONS || {}).chapters || {};
+    const v = V[c.id], links = (window.LINKS || {})[c.id] || [];
+    if (!v && !links.length) return "";
+    return `<section class="card refs" id="sec-refs">
+  ${v ? `<h3 style="margin-top:0">📚 三家版本對照</h3>
+  <div class="table-wrap"><table class="small">${Object.keys(v).map(p => `<tr><th>${esc(p)}${p === PUB ? "（學校用）" : ""}</th><td>${v[p]}</td></tr>`).join("")}</table></div>
+  <p class="small muted">${esc((window.VERSIONS || {}).source || "")} 章名和節次不同，學的觀念大致相同；看其他版本的講義或影片時，可以用這張表找對應的章節。<a href="#/versions">看全部章節對照</a></p>` : ""}
+  ${links.length ? `<h3>🔗 延伸資源（外部網站）</h3><ul class="small">${links.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>${l.note ? `：${esc(l.note)}` : ""}</li>`).join("")}</ul>
+  <p class="small muted">連到其他網站，內容由對方提供；本站沒有轉載。</p>` : ""}
+</section>`;
+  }
+  function viewVersions() {
+    const V = window.VERSIONS;
+    if (!V) { viewLessons(); return; }
+    const pubs = V.publishers || ["翰林", "康軒", "南一"];
+    $app.innerHTML = `<p class="small"><a href="#/lessons">← 課程</a></p><h1>📚 三家版本章節對照</h1>
+<p class="muted">${esc(V.source || "")}</p>
+${V.note ? `<div class="card small">${V.note}</div>` : ""}
+${CURRICULUM.terms.filter(t => t.chapters.some(c => V.chapters[c.id])).map(t => `<h2>${esc(t.name)}</h2>
+<div class="card"><div class="table-wrap"><table class="small vtable"><tr><th>本站章節</th>${pubs.map(p => `<th>${esc(p)}${p === PUB ? "（學校用）" : ""}</th>`).join("")}</tr>
+${t.chapters.filter(c => V.chapters[c.id]).map(c => `<tr><td><a href="#/lesson/${c.id}">${esc(c.no + " " + c.title)}</a></td>${pubs.map(p => `<td>${V.chapters[c.id][p] || "—"}</td>`).join("")}</tr>`).join("")}
+</table></div></div>`).join("")}`;
   }
 
   // ================= 模擬實驗 =================
@@ -609,6 +924,7 @@ ${cap || notes.length ? `<div class="lb-notes">${cap ? `<div>${esc(cap)}</div>` 
     const count = {};
     all.forEach(q => { count[q.chapter] = (count[q.chapter] || 0) + 1; });
     const sources = Array.from(new Set(all.map(q => q.source))).sort();
+    const types = Object.keys(TYPE_NAME).filter(t => all.some(q => q.type === t));
 
     const groups = CURRICULUM.terms.map(t => ({ id: t.id, name: t.name, chapters: t.chapters }));
     if (count.misc) groups.push({ id: "misc", name: "其他", chapters: [MISC] });
@@ -641,7 +957,7 @@ ${resumeBanner()}
       </select></label>
   </div>
   <div class="row" style="margin-bottom:10px">題型：
-    ${Object.keys(TYPE_NAME).map(t => `<label><input type="checkbox" name="tp" value="${t}" checked> ${TYPE_NAME[t]}</label>`).join("")}
+    ${types.map(t => `<label><input type="checkbox" name="tp" value="${t}" checked> ${TYPE_NAME[t]}</label>`).join("")}
   </div>
   <div style="margin-bottom:10px"><b>目的：</b>
     <label class="purpose"><input type="radio" name="purpose" value="core" ${purpose === "core" ? "checked" : ""}> <b>${esc(PUB)}段考複習</b>：只出${esc(PUB)}版核心題</label>
@@ -681,15 +997,29 @@ ${resumeBanner()}
       const score = q => (wr[q.id] ? 0 : !st[q.id] ? 1 : 2 + st[q.id].correct / st[q.id].seen);
       pool.sort((a, b) => score(a) - score(b));
     }
-    return shuffle(pool.slice(0, n));
+    return withPairs(shuffle(pool.slice(0, n)));
+  }
+  // 兩段式題：「承上題」的題目（follows 指向前一題）一定接在前一題後面出；只抽到其中一題時另一題也帶進來
+  function withPairs(list) {
+    const byId = {}, fol = {};
+    Store.allQuestions().forEach(q => { byId[q.id] = q; });
+    Object.values(byId).forEach(q => { if (q.follows && byId[q.follows]) (fol[q.follows] = fol[q.follows] || []).push(q); });
+    const out = [], seen = new Set();
+    list.forEach(q => {
+      const lead = q.follows && byId[q.follows] ? byId[q.follows] : q;
+      if (seen.has(lead.id)) return;
+      seen.add(lead.id); out.push(lead);
+      (fol[lead.id] || []).forEach(f => { if (!seen.has(f.id)) { seen.add(f.id); out.push(f); } });
+    });
+    return out;
   }
 
   // ---------- 測驗狀態保存 ----------
   function saveQuiz() {
     if (!quiz || quiz.finished) return;
     Store.saveActiveQuiz({
-      v: 1, mode: quiz.mode, title: quiz.title, chapters: quiz.chapters,
-      qids: quiz.questions.map(q => q.id), answers: quiz.answers, checked: quiz.checked,
+      v: 1, mode: quiz.mode, title: quiz.title, chapters: quiz.chapters, kind: quiz.kind || "",
+      qids: quiz.questions.map(q => q.id), answers: quiz.answers, checked: quiz.checked, conf: quiz.conf,
       idx: quiz.idx, startedAt: quiz.startedAt, timeLimitSec: quiz.timeLimitSec
     });
   }
@@ -701,10 +1031,11 @@ ${resumeBanner()}
     const keep = s.qids.map((id, k) => k).filter(k => byId[s.qids[k]]);
     if (!keep.length) return null;
     return {
-      mode: s.mode, title: s.title, chapters: s.chapters,
+      mode: s.mode, title: s.title, chapters: s.chapters, kind: s.kind || "",
       questions: keep.map(k => byId[s.qids[k]]),
       answers: keep.map(k => s.answers[k] || ""),
       checked: keep.map(k => !!s.checked[k]),
+      conf: keep.map(k => (s.conf || [])[k] || ""),
       idx: Math.min(Math.max(0, keep.indexOf(s.idx) >= 0 ? keep.indexOf(s.idx) : 0), keep.length - 1),
       startedAt: s.startedAt, timeLimitSec: s.timeLimitSec || 0, finished: false,
       dropped: s.qids.length - keep.length
@@ -715,8 +1046,8 @@ ${resumeBanner()}
     if (Store.activeQuiz() && !confirm("開始新測驗會放棄目前未完成的測驗，確定嗎？")) return;
     Store.clearActiveQuiz();
     quiz = {
-      mode: opt.mode, title: opt.title, chapters: opt.chapters,
-      questions, answers: questions.map(() => ""), checked: questions.map(() => false),
+      mode: opt.mode, title: opt.title, chapters: opt.chapters, kind: opt.kind || "",
+      questions, answers: questions.map(() => ""), checked: questions.map(() => false), conf: questions.map(() => ""),
       idx: 0, startedAt: Date.now(),
       timeLimitSec: opt.timeLimitSec || 0, finished: false
     };
@@ -774,6 +1105,15 @@ ${resumeBanner()}
         return `<button class="${cls}" data-action="choose" data-key="${key}" ${checked ? "disabled" : ""}>
           ${q.type === "tf" ? "" : `<span class="key">(${key})</span>`}<span>${rich(text)}</span></button>`;
       }).join("") + "</div>";
+    } else if (q.type === "steps") {
+      const g = given ? given.split(SEP) : [];
+      body = `<div class="steps-q">${q.steps.map((s, k) => {
+        const ok = checked && stepOk(q, k, g[k]);
+        return `<div class="step-row ${checked ? (ok ? "right" : "wrong") : ""}">
+          <label class="step-label" for="stepAns${k}">${rich(s.label)}</label>
+          <div class="step-in"><input type="text" class="stepAns" id="stepAns${k}" data-k="${k}" value="${esc(g[k] || "")}" placeholder="${esc(s.placeholder || "輸入這一步的答案")}" autocomplete="off" ${checked ? "disabled" : ""}>
+          ${checked ? (ok ? '<span class="step-mark">✔</span>' : `<span class="step-mark">✘ 正確：${esc(String(s.answer).split("|")[0])}</span>`) : ""}</div></div>`;
+      }).join("")}</div>`;
     } else {
       body = `<input type="text" id="fillAns" value="${esc(given)}" placeholder="輸入答案" style="width:100%;max-width:420px" ${checked ? "disabled" : ""}>`;
     }
@@ -781,9 +1121,26 @@ ${resumeBanner()}
     let feedback = "";
     if (checked) {
       const ok = isCorrect(q, given);
+      const conf = quiz.conf[quiz.idx];
+      let stuck = "";
+      if (!ok && q.type === "steps") {
+        const g = given.split(SEP), k = q.steps.findIndex((s, i) => !stepOk(q, i, g[i]));
+        stuck = `<br>你在<b>第 ${k + 1} 步</b>開始出錯，前面的步驟是對的。`;
+      }
+      const confMsg = !CONF ? "" : ok && conf === "unsure"
+        ? '<div class="msg warn small">答對了，但你說不太確定：這個觀念還不穩，之後會再出類似的題目確認。</div>'
+        : !ok && conf === "sure"
+          ? '<div class="msg warn small">你很有把握卻答錯了：這通常表示<b>觀念有誤解</b>，不是粗心。請仔細看下面的說明，再回課文看一次。</div>' : "";
       feedback = `<div class="explain">
-        <div class="msg ${ok ? "ok" : "bad"}">${ok ? "✔ 答對了！" : "✘ 答錯了，正確答案：" + esc(answerText(q, q.answer))}${ok ? "" : formatMiss(q, given) ? "<br>" + esc(formatMiss(q, given)) : ""}</div>
-        ${explainBlock(q, ok, "quiz")}</div>`;
+        <div class="msg ${ok ? "ok" : "bad"}">${ok ? "✔ 答對了！" : q.type === "steps" ? "✘ 有步驟答錯了。" + stuck : "✘ 答錯了，正確答案：" + esc(answerText(q, q.answer))}${ok ? "" : formatMiss(q, given) ? "<br>" + esc(formatMiss(q, given)) : ""}</div>
+        ${confMsg}${explainBlock(q, ok, "quiz", given)}</div>`;
+    }
+    // 兩段式題的第二題：把上一題放在上面，學生才看得懂「承上題」
+    let lead = "";
+    if (q.follows) {
+      const li = quiz.questions.findIndex(x => x.id === q.follows);
+      const lq = li >= 0 ? quiz.questions[li] : Store.allQuestions().find(x => x.id === q.follows);
+      if (lq) lead = `<div class="lead-q small"><b>上一題</b>　${rich(lq.q)}${li >= 0 && quiz.answers[li] ? `<br>你上一題答：<b>${(lq.type === "single" || lq.type === "multi") ? quiz.answers[li].split("").map(k => `(${k}) ${rich(lq.options[LETTERS.indexOf(k)] || "")}`).join("、") : esc(answerText(lq, quiz.answers[li]))}</b>` : ""}</div>`;
     }
 
     const dots = quiz.questions.map((qq, k) => {
@@ -797,10 +1154,14 @@ ${resumeBanner()}
     let actions = "";
     if (quiz.mode === "practice") {
       actions = !checked
-        ? `<button class="btn" data-action="check" ${given ? "" : "disabled"} id="checkBtn">確認答案</button>`
+        ? (CONF
+          ? `<span class="conf-ask small muted">你有把握嗎？</span><button class="btn checkBtn" data-action="check" data-conf="sure" ${given ? "" : "disabled"}>有把握，確認</button>
+             <button class="btn ghost checkBtn" data-action="check" data-conf="unsure" ${given ? "" : "disabled"}>不太確定，確認</button>`
+          : `<button class="btn checkBtn" data-action="check" ${given ? "" : "disabled"}>確認答案</button>`)
         : (isLast ? `<button class="btn" data-action="finish">看成績</button>` : `<button class="btn" data-action="next">下一題 →</button>`);
     } else {
-      actions = `${quiz.idx > 0 ? `<button class="btn ghost" data-action="prev">← 上一題</button>` : ""}
+      actions = `${CONF ? `<label class="conf-toggle"><input type="checkbox" data-action="toggle-unsure" ${quiz.conf[quiz.idx] === "unsure" ? "checked" : ""}> 這題我沒把握</label>` : ""}
+        ${quiz.idx > 0 ? `<button class="btn ghost" data-action="prev">← 上一題</button>` : ""}
         ${!isLast ? `<button class="btn" data-action="next">下一題 →</button>` : ""}
         <span class="spacer"></span><button class="btn danger" data-action="finish">交卷</button>`;
     }
@@ -816,6 +1177,7 @@ ${quiz.dropped ? `<div class="msg warn small">有 ${quiz.dropped} 題已從題�
   <div class="q-head"><span class="tag">${TYPE_NAME[q.type]}</span>${suppTag(q)}${q.type === "multi" ? '<span class="small muted">（可複選）</span>' : ""}
     <span class="small muted">${esc(chapterLabel(q.chapter))}</span>
     ${q.source && q.source !== "內建練習題" ? `<span class="tag">${esc(q.source)}${q.year ? " " + esc(q.year) : ""}</span>` : ""}</div>
+  ${lead}
   ${q.image ? `<img class="q-img" src="${esc(q.image)}" alt="題目附圖">` : ""}
   ${q.figure ? `<div class="q-fig">${q.figure}</div>` : ""}
   <div class="q-text">${rich(q.q)}</div>
@@ -824,17 +1186,33 @@ ${quiz.dropped ? `<div class="msg warn small">有 ${quiz.dropped} 題已從題�
 </div>
 <div class="row">${actions}</div>`;
 
+    const setChecks = on => document.querySelectorAll(".checkBtn").forEach(b => { b.disabled = !on; });
     const fill = document.getElementById("fillAns");
     if (fill) {
-      fill.focus();
+      // 手機、平板上自動跳出鍵盤會擋住題目，只在電腦上自動聚焦
+      if (!matchMedia("(pointer: coarse)").matches) fill.focus();
       fill.addEventListener("input", () => {
         quiz.answers[quiz.idx] = fill.value.trim();
         saveQuiz();
-        const b = document.getElementById("checkBtn"); if (b) b.disabled = !fill.value.trim();
+        setChecks(!!fill.value.trim());
       });
       fill.addEventListener("keydown", e => {
-        if (e.key === "Enter") { const b = document.getElementById("checkBtn"); if (b && !b.disabled) b.click(); }
+        if (e.key === "Enter" && !CONF) { const b = document.querySelector(".checkBtn"); if (b && !b.disabled) b.click(); }
       });
+    }
+    const steps = Array.from(document.querySelectorAll(".stepAns"));
+    if (steps.length) {
+      const sync = () => {
+        const vals = steps.map(x => x.value.trim());
+        quiz.answers[quiz.idx] = vals.some(Boolean) ? vals.join(SEP) : "";
+        saveQuiz();
+        setChecks(vals.every(Boolean));
+      };
+      steps.forEach((inp, k) => {
+        inp.addEventListener("input", sync);
+        inp.addEventListener("keydown", e => { if (e.key === "Enter" && steps[k + 1]) steps[k + 1].focus(); });
+      });
+      if (!checked) setChecks(steps.every(x => x.value.trim()));
     }
   }
 
@@ -854,9 +1232,10 @@ ${quiz.dropped ? `<div class="msg warn small">有 ${quiz.dropped} 題已從題�
     renderQuestion();
   }
 
-  function checkCurrent() {
+  function checkCurrent(conf) {
     if (!quiz.answers[quiz.idx]) return;   // 空白答案不能確認
     quiz.checked[quiz.idx] = true;
+    if (CONF) quiz.conf[quiz.idx] = conf === "unsure" ? "unsure" : "sure";
     saveQuiz();
     renderQuestion();
   }
@@ -874,17 +1253,22 @@ ${quiz.dropped ? `<div class="msg warn small">有 ${quiz.dropped} 題已從題�
     Store.clearActiveQuiz();
     // 練習模式中途看成績：只計已確認的題目
     const idxs = quiz.questions.map((_, k) => k).filter(k => quiz.mode === "exam" || quiz.checked[k]);
-    const details = idxs.map(k => ({ qid: quiz.questions[k].id, given: quiz.answers[k], correct: isCorrect(quiz.questions[k], quiz.answers[k]) }));
+    const details = idxs.map(k => {
+      const d = { qid: quiz.questions[k].id, given: quiz.answers[k], correct: isCorrect(quiz.questions[k], quiz.answers[k]) };
+      // 有把握與否：練習模式在確認時選；考試模式有作答、沒勾「沒把握」就算有把握
+      if (CONF && quiz.answers[k]) d.conf = quiz.conf[k] === "unsure" ? "unsure" : "sure";
+      return d;
+    });
     const limitedDuration = quiz.timeLimitSec ? Math.min(quiz.timeLimitSec, Math.round((Date.now() - quiz.startedAt) / 1000)) : Math.round((Date.now() - quiz.startedAt) / 1000);
     quiz.result = {
       date: new Date().toISOString(),
-      mode: quiz.mode, title: quiz.title, chapters: quiz.chapters,
+      mode: quiz.mode, title: quiz.title, chapters: quiz.chapters, kind: quiz.kind || "",
       total: details.length, correct: details.filter(d => d.correct).length,
       durationSec: limitedDuration,
       timeUp: !!opt.timeUp,
       details
     };
-    if (details.length) Store.recordAttempt(quiz.result);
+    if (details.length) { Store.recordAttempt(quiz.result); updateMastery(quiz.result); }
     Store.saveLastResult({ result: quiz.result });
     location.hash = "#/quiz/result";
   }
@@ -921,17 +1305,20 @@ ${quiz.dropped ? `<div class="msg warn small">有 ${quiz.dropped} 題已從題�
     <a class="btn ghost" href="#/wrong">錯題本</a>
   </div>
 </div>
+${MASTERY ? diagnosisHtml(r, byId) : ""}
 <h2>逐題檢討</h2>
 ${r.details.map((d, k) => { const q = byId[d.qid]; return `
 <div class="card">
-  <div class="q-head"><b>${k + 1}.</b> <span class="tag ${d.correct ? "ok" : "bad"}">${d.correct ? "對" : "錯"}</span>${suppTag(q)}
+  <div class="q-head"><b>${k + 1}.</b> <span class="tag ${d.correct ? "ok" : "bad"}">${d.correct ? "對" : "錯"}</span>${d.conf === "unsure" ? '<span class="tag">沒把握</span>' : ""}${suppTag(q)}
     <span class="small muted">${esc(chapterLabel(q.chapter))}</span></div>
+  ${q.follows && byId[q.follows] ? `<div class="lead-q small"><b>上一題</b>　${rich(byId[q.follows].q)}</div>` : ""}
   ${q.image ? `<img class="q-img" src="${esc(q.image)}" alt="">` : ""}
   ${q.figure ? `<div class="q-fig">${q.figure}</div>` : ""}
   <div class="q-text">${rich(q.q)}</div>
   ${q.options ? `<ol type="A" class="small">${q.options.map(o => `<li>${rich(o)}</li>`).join("")}</ol>` : ""}
+  ${q.type === "steps" ? `<ol class="small">${q.steps.map(s => `<li>${rich(s.label)}</li>`).join("")}</ol>` : ""}
   <div>你的答案：<b>${esc(answerText(q, d.given))}</b>　正確答案：<b>${esc(answerText(q, q.answer))}</b></div>${formatMiss(q, d.given) ? `<div class="small muted">${esc(formatMiss(q, d.given))}</div>` : ""}
-  ${explainBlock(q, d.correct, "result")}
+  ${explainBlock(q, d.correct, "result", d.given)}
 </div>`; }).join("")}`;
     quiz._wrongIds = wrongIds;
   }
@@ -956,13 +1343,15 @@ ${groups[id].map(q => `
   <div class="q-head"><span class="tag">${TYPE_NAME[q.type]}</span>${suppTag(q)}<span class="tag bad">錯 ${wr[q.id].count} 次</span>
     <span class="small muted">最近：${fmtDate(wr[q.id].last)}</span><span class="spacer"></span>
     <button class="btn small ghost" data-action="remove-wrong" data-id="${esc(q.id)}">我懂了，移除</button></div>
+  ${q.follows ? (lq => lq ? `<div class="lead-q small"><b>上一題</b>　${rich(lq.q)}</div>` : "")(Store.allQuestions().find(x => x.id === q.follows)) : ""}
   ${q.image ? `<img class="q-img" src="${esc(q.image)}" alt="">` : ""}
   ${q.figure ? `<div class="q-fig">${q.figure}</div>` : ""}
   <div class="q-text">${rich(q.q)}</div>
   ${q.options ? `<ol type="A" class="small">${q.options.map(o => `<li>${rich(o)}</li>`).join("")}</ol>` : ""}
+  ${q.type === "steps" ? `<ol class="small">${q.steps.map(s => `<li>${rich(s.label)}</li>`).join("")}</ol>` : ""}
   <details><summary>看答案與解析</summary>
     <div>上次你選：<b>${esc(answerText(q, wr[q.id].lastGiven))}</b>　正確答案：<b>${esc(answerText(q, q.answer))}</b></div>
-    ${explainBlock(q, false, "wrong")}
+    ${explainBlock(q, false, "wrong", wr[q.id].lastGiven)}
   </details>
 </div>`).join("")}`).join("")}`;
   }
@@ -982,6 +1371,7 @@ ${rows.map(c => { const s = cs[c.id], p = pct(s.correct, s.seen); return `
 <td><div class="row"><div class="bar" style="flex:1"><i style="width:${p}%;background:${p >= 80 ? "var(--ok)" : p >= 60 ? "var(--warn)" : "var(--bad)"}"></i></div><b>${p}%</b></div></td>
 <td>${s.correct}/${s.seen}</td></tr>`; }).join("")}</table>` : '<span class="muted">還沒有作答紀錄。</span>'}
 </div>
+${masteryStatsHtml()}
 <h2>測驗歷史</h2>
 <div class="card">
 ${attempts.length ? `<table><tr><th>時間</th><th>內容</th><th>模式</th><th>成績</th><th>用時</th></tr>
@@ -1201,7 +1591,40 @@ ${res.questions.slice(0, 5).map(q => `<tr><td>${esc(q.q.slice(0, 50))}</td><td>$
         document.querySelectorAll(`input[name=ch][data-term="${t.dataset.term}"]:not(:disabled)`).forEach(x => { x.checked = a === "pick-term"; }); break;
       case "start-quiz": startQuiz(); break;
       case "choose": choose(t.dataset.key); break;
-      case "check": checkCurrent(); break;
+      case "check": checkCurrent(t.dataset.conf); break;
+      case "toggle-unsure": quiz.conf[quiz.idx] = t.checked ? "unsure" : ""; saveQuiz(); break;
+      case "concept-quiz": conceptQuiz(t.dataset.c); break;
+      case "mastery-test": masteryTest(t.dataset.ch); break;
+      case "review-quiz": reviewQuiz(); break;
+      case "ex-next": case "ex-all": {
+        const card = t.closest(".ex-card"), hid = Array.from(card.querySelectorAll(".ex-steps li.hid"));
+        (a === "ex-all" ? hid : hid.slice(0, 1)).forEach(li => li.classList.remove("hid"));
+        const left = card.querySelectorAll(".ex-steps li.hid").length;
+        if (!left) { card.querySelector(".ex-ans").classList.remove("hid"); card.querySelector(".ex-ctl").remove(); }
+        else t.closest(".ex-ctl").querySelector('[data-action="ex-next"]').textContent = `看第 ${card.querySelectorAll(".ex-steps li").length - left + 1} 步 ▸`;
+        break;
+      }
+      case "try-choose": case "try-fill": {
+        const card = t.closest(".try-card"), item = LESSON_ITEMS[card.dataset.key];
+        const given = a === "try-fill" ? card.querySelector(".try-in").value.trim() : t.dataset.k;
+        if (!given) break;
+        const ok = isCorrect(Object.assign({ type: "single" }, item), given);
+        if (a === "try-choose") {
+          t.classList.add(ok ? "right" : "wrong");
+          if (ok) card.querySelectorAll(".opt").forEach(b => { b.disabled = true; });
+        }
+        tryFeedback(card, ok, item, given);
+        break;
+      }
+      case "spot": {
+        const card = t.closest(".spot-card"), item = LESSON_ITEMS[card.dataset.key], ok = +t.dataset.j === item.wrong;
+        t.classList.add(ok ? "right" : "wrong");
+        if (ok) card.querySelectorAll(".spot-line").forEach(b => { b.disabled = true; });
+        card.querySelector(".try-fb").innerHTML = ok
+          ? `<div class="msg ok">✔ 找到了！</div><div class="box">${item.explain}</div>`
+          : `<div class="msg bad">✘ 這一行是對的，再往${+t.dataset.j < item.wrong ? "下" : "上"}找找。</div>`;
+        break;
+      }
       case "next": moveTo(quiz.idx + 1); break;
       case "prev": moveTo(quiz.idx - 1); break;
       case "goto": moveTo(+t.dataset.i); break;
@@ -1212,13 +1635,13 @@ ${res.questions.slice(0, 5).map(q => `<tr><td>${esc(q.q.slice(0, 50))}</td><td>$
       case "resume-quiz": resumeQuiz(); break;
       case "redo-wrong": {
         const ids = quiz._wrongIds, pool = quiz.questions.filter(q => ids.includes(q.id));
-        beginQuiz(shuffle(pool.slice()), { mode: "practice", title: "重做錯題", chapters: Array.from(new Set(pool.map(q => q.chapter))) });
+        beginQuiz(withPairs(shuffle(pool.slice())), { mode: "practice", title: "重做錯題", chapters: Array.from(new Set(pool.map(q => q.chapter))) });
         break;
       }
       case "wrong-quiz": {
         const wr = Store.wrong();
         const pool = Store.allQuestions().filter(q => wr[q.id] && (!t.dataset.ch || q.chapter === t.dataset.ch));
-        if (pool.length) beginQuiz(shuffle(pool), { mode: "practice", title: "錯題重練", chapters: Array.from(new Set(pool.map(q => q.chapter))) });
+        if (pool.length) beginQuiz(withPairs(shuffle(pool)), { mode: "practice", title: "錯題重練", chapters: Array.from(new Set(pool.map(q => q.chapter))) });
         break;
       }
       case "mock-exam": {
@@ -1230,7 +1653,7 @@ ${res.questions.slice(0, 5).map(q => `<tr><td>${esc(q.q.slice(0, 50))}</td><td>$
       case "exam-wrong": {
         const f = window.EXAM_FOCUS, wr = Store.wrong();
         const pool = Store.allQuestions().filter(q => wr[q.id] && f.chapters.includes(q.chapter));
-        if (pool.length) beginQuiz(shuffle(pool), { mode: "practice", title: "段考範圍錯題", chapters: f.chapters });
+        if (pool.length) beginQuiz(withPairs(shuffle(pool)), { mode: "practice", title: "段考範圍錯題", chapters: f.chapters });
         break;
       }
       case "remove-wrong": Store.removeWrong(t.dataset.id); viewWrong(); break;
@@ -1289,6 +1712,7 @@ ${res.questions.slice(0, 5).map(q => `<tr><td>${esc(q.q.slice(0, 50))}</td><td>$
     // 進行中的測驗已自動保存；離開這一頁不會丟失，回到測驗頁可以接續
     stopTimer();
     closeLightbox();
+    stateCache = null;
     if (lessonObserver) { lessonObserver.disconnect(); lessonObserver = null; }
 
     document.querySelectorAll("nav a[href^='#']").forEach(a => {
@@ -1303,6 +1727,7 @@ ${res.questions.slice(0, 5).map(q => `<tr><td>${esc(q.q.slice(0, 50))}</td><td>$
       case "lessons": viewLessons(); break;
       case "lesson": viewLesson(parts[1], params); break;
       case "formulas": viewFormulas(); break;
+      case "versions": viewVersions(); break;
       case "sim":
         // 這個科目沒有模擬實驗時，回到首頁
         if (!(SITE.sims || []).length) { viewHome(); break; }
@@ -1330,7 +1755,11 @@ ${res.questions.slice(0, 5).map(q => `<tr><td>${esc(q.q.slice(0, 50))}</td><td>$
   new MutationObserver(() => enhanceFigures($app)).observe($app, { childList: true });
   let resizeT = null;
   window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { enhanceFigures($app); applyLbScale(); }, 150); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeLightbox();
+    // 課文「換你試試」填空：按 Enter 等於按確認
+    if (e.key === "Enter" && e.target.classList && e.target.classList.contains("try-in")) { const b = e.target.parentElement.querySelector('[data-action="try-fill"]'); if (b) b.click(); }
+  });
   window.addEventListener("hashchange", route);
   window.App = { route, allChapters };
   route();

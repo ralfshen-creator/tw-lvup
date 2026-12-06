@@ -5,7 +5,7 @@
 (function () {
   const PREFIX = (window.SITE && window.SITE.storagePrefix) || "pc.";
   const APP = (window.SITE && window.SITE.backupApp) || "PhysChem_Learning";
-  const KEYS = ["imported", "batches", "attempts", "wrong", "read", "qstats", "visits", "profile", "simWave", "simOhm", "simCircuit", "simLens"];
+  const KEYS = ["imported", "batches", "attempts", "wrong", "read", "qstats", "visits", "profile", "simWave", "simOhm", "simCircuit", "simLens", "mastery"];
 
   function load(key, fallback) {
     try {
@@ -102,6 +102,10 @@
     removeWrong(qid) { const w = this.wrong(); delete w[qid]; save("wrong", w); },
     qstats() { return load("qstats", {}); },
 
+    // ---- 觀念掌握的間隔複習排程：{ 觀念id: { stage, due, updated } }，stage = -1 表示掌握後又答錯 ----
+    mastery() { return load("mastery", {}); },
+    saveMastery(m) { return save("mastery", m); },
+
     // ---- 進行中的測驗（重新整理後可接續） ----
     // 只存題目 id，不存題目內容；接續時再從題庫找回來
     activeQuiz() { return load("activeQuiz", null); },
@@ -143,7 +147,7 @@
     },
 
     resetProgress() {
-      ["attempts", "wrong", "read", "qstats", "visits", "activeQuiz", "lastResult", "simWave", "simOhm", "simCircuit", "simLens"].forEach(k => { localStorage.removeItem(PREFIX + k); notify(k); });
+      ["attempts", "wrong", "read", "qstats", "visits", "activeQuiz", "lastResult", "simWave", "simOhm", "simCircuit", "simLens", "mastery"].forEach(k => { localStorage.removeItem(PREFIX + k); notify(k); });
     },
 
     // ---- 給雲端同步用：直接讀寫，不觸發 onChange ----

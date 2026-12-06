@@ -104,6 +104,7 @@
       case "wrong": return newer(a, b, w => w.last);
       case "visits": return newer(a, b, v => v.last);
       case "read": return newer(a, b, t => t);
+      case "mastery": return newer(a, b, m => m.updated);
       case "qstats": {
         const o = Object.assign({}, b);
         Object.keys(a).forEach(id => { if (!o[id] || (a[id].seen || 0) >= (o[id].seen || 0)) o[id] = a[id]; });

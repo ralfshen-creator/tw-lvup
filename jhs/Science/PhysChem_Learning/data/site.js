@@ -29,7 +29,10 @@ window.SITE = {
   capMinutes: 45,
   capNote: "",
   formulasTip: "把公式和單位換算背熟",
-  sims: ["wave", "ohm", "circuit", "lens"]
+  sims: ["wave", "ohm", "circuit", "lens"],
+  // 自學診斷：答題後選「有把握／用猜的」；觀念燈號、通關測驗、間隔複習（目前第 5 章「溫度與熱」有細分觀念與兩段式題）
+  confidence: true,
+  mastery: true
 };
 
 // 「題庫 / 匯入」頁下載的範本

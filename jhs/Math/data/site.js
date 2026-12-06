@@ -29,7 +29,10 @@ window.SITE = {
   capMinutes: 60,
   capNote: "會考數學實際是 80 分鐘，有選擇題與非選擇題；這裡只用選擇、填充題做綜合練習。",
   formulasTip: "把公式和定理背熟，並記得每個公式什麼時候用",
-  sims: []
+  sims: [],
+  // 學習診斷（2026-12-07）：作答時標記有沒有把握、觀念燈號、通關測驗、間隔複習
+  confidence: true,
+  mastery: true
 };
 
 // 「題庫 / 匯入」頁下載的範本
@@ -47,3 +50,11 @@ window.SITE.jsonTemplate = JSON.stringify([
   { chapter: "8A-2", type: "tf", q: "√9 = ±3。", answer: "X", explain: "√9 只表示正的平方根 3。", source: "八上第一次段考", year: "113" },
   { chapter: "8A-4", type: "fill", q: "x² − 5x + 6 = 0 的兩根之和是多少？", answer: "5", source: "八上第二次段考" }
 ], null, 2);
+
+// 段考範圍：首頁選「段考」時出現段考衝刺與模擬段考（翰林八上第三次段考：第 4、5 章）
+window.EXAM_FOCUS = {
+  title: "八上第三次段考",
+  chapters: ["8A-4", "8A-5"],
+  questions: 25,
+  minutes: 45
+};

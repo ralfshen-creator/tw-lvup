@@ -10,8 +10,8 @@
  * 段考衝刺：首頁會出現這個範圍的快速入口。下次段考換範圍時改這裡即可。
  */
 window.EXAM_FOCUS = {
-  title: "八上第一次段考",
-  chapters: ["8A-0", "8A-1", "8A-2"],
+  title: "八上第三次段考",
+  chapters: ["8A-5", "8A-6"],
   questions: 25,   // 模擬考題數
   minutes: 45      // 模擬考時間
 };
