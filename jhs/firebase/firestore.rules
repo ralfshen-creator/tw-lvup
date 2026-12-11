@@ -4,6 +4,7 @@ rules_version = '2';
 // 資料位置：users/{uid}/sites/{站代號，例如 pc、ma}/keys/{紀錄名稱}
 // 家長綁定：bindCodes/{連線碼}（孩子裝置產生，15 分鐘有效）→ parentLinks/{孩子uid}.parents（家長 uid 清單）
 //           parentOf/{家長uid}.kids（家長自己記住綁了哪些孩子，只有家長本人看得到）
+// 管理者綁定：admins/{uid}（只能在 Firebase 主控台手動建立）→ 可以讀帳號清單 directory/{uid}，不用連線碼直接綁定
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -13,6 +14,11 @@ service cloud.firestore {
 
     function isOwner(uid) {
       return signedIn() && request.auth.uid == uid;
+    }
+
+    // 網站管理者：admins 裡有這個帳號（網頁不能寫 admins，只能在主控台建立）
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     // 這個人是不是 uid 的家長：parentLinks/{uid}.parents 裡有他
@@ -60,9 +66,33 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.child == request.auth.uid;
     }
 
+    // 管理者身分：只能讀自己的那一筆（摘要頁用來判斷要不要顯示帳號清單）
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+    }
+
+    // 帳號清單：登入學習站時寫自己的名稱和電子郵件（每天一次）；只有管理者讀得到，同學之間看不到
+    match /directory/{uid} {
+      allow get, list: if isAdmin();
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['name', 'email', 't'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.email == request.auth.token.get('email', '')
+        && request.resource.data.t == request.time;
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
     // 綁定關係：只有清單裡的家長讀得到（孩子本人讀不到，也看不出有沒有被綁定）
     match /parentLinks/{child} {
-      allow get: if signedIn() && request.auth.uid in resource.data.parents;
+      allow get: if isAdmin() || (signedIn() && request.auth.uid in resource.data.parents);
+      // 管理者：不用連線碼，直接建立或修改
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['parents', 'code'])
+        && request.resource.data.parents is list
+        && request.resource.data.parents.size() >= 1
+        && request.resource.data.parents.size() <= 4;
+      allow delete: if isAdmin();
       // 第一位家長：拿有效的連線碼建立
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['parents', 'code'])
@@ -83,7 +113,7 @@ service cloud.firestore {
             && !(request.auth.uid in request.resource.data.parents)
             && resource.data.parents.hasAll(request.resource.data.parents)
             && request.resource.data.parents.size() == resource.data.parents.size() - 1
-            && request.resource.data.code == resource.data.code)
+            && request.resource.data.get('code', '') == resource.data.get('code', ''))
         );
       // 只剩自己一位家長時，解除綁定就整筆刪掉
       allow delete: if signedIn() && resource.data.parents == [request.auth.uid];

@@ -7,6 +7,8 @@
  * - 綁定：孩子的裝置（孩子已登入）打開 /sync/ 產生 8 碼連線碼 → 這裡輸入 → 寫入 parentLinks/{孩子uid}。
  *   安全規則（jhs/firebase/firestore.rules）只讓 parents 清單裡的人「讀」孩子的紀錄，不能改；
  *   孩子本人讀不到 parentLinks，網站上也沒有任何地方顯示綁定。
+ * - 管理者綁定：帳號在 admins/{uid}（只能在 Firebase 主控台建立）時，可以讀帳號清單 directory（學習站登入時自動記下），
+ *   直接選孩子綁定，孩子不用做任何事。一般家長帳號讀不到這份清單。
  * - 觀念燈號：把各科的 data/*.js 載入隱藏的 iframe（各自獨立，不會互相蓋掉 window 變數），
  *   用和學習站 js/app.js 相同的規則（conceptState）計算，所以家長看到的燈號和孩子看到的一樣。
  */
@@ -61,7 +63,8 @@
   let auth = null, db = null, user = null, ready = false;
   const S = {
     kids: {}, kid: "", kidsErr: "", data: {}, loading: false,
-    view: "dash", open: "", find: null, showMail: false, mailTab: "login", report: ""
+    view: "dash", open: "", find: null, showMail: false, mailTab: "login", report: "",
+    admin: false, dir: null, dirErr: "", dirQ: ""
   };
   const SITE_DATA = {};
 
@@ -91,8 +94,8 @@
     return dd < 60 ? dd + " 天前" : md(d);
   }
   const subjName = sid => { const s = SITE_BY[sid]; return s ? (s.stage === "國中" ? s.name : s.stage + s.name) : sid; };
-  function say(text, bad) { const m = $("msg"); if (!m) return; m.className = "msg " + (bad ? "bad" : "ok"); m.textContent = text || ""; }
-  const fail = e => say(MSG[e && e.code] || ("發生錯誤：" + (e && (e.code || e.message) || e)), true);
+  function say(text, bad, where) { const m = $(where || "msg"); if (!m) return; m.className = "msg " + (bad ? "bad" : "ok"); m.textContent = text || ""; }
+  const fail = (e, where) => say(MSG[e && e.code] || ("發生錯誤：" + (e && (e.code || e.message) || e)), true, where);
 
   // ---------- 各科資料：載入到隱藏 iframe ----------
   function loadSiteData(site) {
@@ -214,6 +217,7 @@
 
   async function loadKids() {
     S.kidsErr = "";
+    try { S.admin = (await db.collection("admins").doc(user.uid).get()).exists; } catch (e) { S.admin = false; }
     try {
       const d = await db.collection("parentOf").doc(user.uid).get();
       S.kids = (d.exists && d.data().kids) || {};
@@ -223,7 +227,28 @@
     S.kid = ids.indexOf(want) >= 0 ? want : (ids[0] || "");
     S.view = ids.length ? "dash" : "link";
     render();
+    if (S.admin) loadDir();
     if (S.kid) loadKid(S.kid);
+  }
+
+  // 帳號清單（只有管理者讀得到）：最近上線的排前面
+  async function loadDir() {
+    S.dirErr = "";
+    try {
+      const snap = await db.collection("directory").get();
+      S.dir = snap.docs.map(d => {
+        const v = d.data() || {};
+        return { uid: d.id, name: String(v.name || ""), email: String(v.email || ""), t: v.t && v.t.toDate ? v.t.toDate() : null };
+      }).sort((a, b) => (b.t || 0) - (a.t || 0));
+    } catch (e) { S.dir = null; S.dirErr = e.code || e.message || String(e); }
+    if (S.view === "link" || !S.kid) render();
+  }
+
+  function pick(uid) {
+    const d = (S.dir || []).find(x => x.uid === uid); if (!d) return;
+    S.find = { admin: true, child: uid, code: "", name: d.name ? `${d.name}（${d.email}）` : (d.email || "（沒有名稱）") };
+    render();
+    const n = $("kidName"); if (n) n.scrollIntoView({ block: "center" });
   }
 
   // ---------- 綁定 ----------
@@ -249,7 +274,9 @@
     const name = (($("kidName") && $("kidName").value) || "").trim().slice(0, 20) || defaultName(f.name);
     const btn = document.querySelector('[data-a="bind"]'); if (btn) btn.disabled = true;
     try {
-      await db.collection("parentLinks").doc(f.child).set({ parents: firebase.firestore.FieldValue.arrayUnion(user.uid), code: f.code }, { merge: true });
+      const link = { parents: firebase.firestore.FieldValue.arrayUnion(user.uid) };
+      if (f.code) link.code = f.code;   // 管理者從清單綁定時沒有連線碼
+      await db.collection("parentLinks").doc(f.child).set(link, { merge: true });
       await db.collection("parentOf").doc(user.uid).set({ kids: { [f.child]: { name, at: new Date().toISOString() } } }, { merge: true });
       S.kids[f.child] = { name, at: new Date().toISOString() };
       S.kid = f.child; S.find = null; S.view = "dash";
@@ -259,15 +286,16 @@
       loadKid(f.child, true);
     } catch (e) {
       if (btn) btn.disabled = false;
-      if (e.code === "permission-denied") say("綁定失敗：連線碼可能剛好過期，請重新產生一組再試。", true);
-      else fail(e);
+      const where = f.admin ? "amsg" : "msg";
+      if (e.code === "permission-denied") say(f.admin ? "綁定失敗：雲端拒絕。請確認 Firebase 規則已經更新、你的帳號在 admins 裡。" : "綁定失敗：連線碼可能剛好過期，請重新產生一組再試。", true, where);
+      else fail(e, where);
     }
   }
   const defaultName = n => String(n || "").replace(/（.*$/, "").replace(/@.*$/, "").slice(0, 20) || "孩子";
 
   async function unbind(kid) {
     const k = S.kids[kid]; if (!k) return;
-    if (!confirm(`解除綁定「${k.name}」？\n解除後就看不到這個帳號的紀錄，要再看需要重新產生連線碼。孩子那邊不會收到任何通知。`)) return;
+    if (!confirm(`解除綁定「${k.name}」？\n解除後就看不到這個帳號的紀錄，要再看需要重新綁定。孩子那邊不會收到任何通知。`)) return;
     const ref = db.collection("parentLinks").doc(kid);
     try {
       const d = await ref.get();
@@ -311,7 +339,11 @@
     if (!(CFG && CFG.apiKey)) { main.innerHTML = `<div class="card">這個網站沒有開啟雲端同步。</div>`; return; }
     if (!ready) { main.innerHTML = `<div class="loading">載入中…</div>`; return; }
     if (!user) { main.innerHTML = loginView(); return; }
-    if (S.view === "link" || !S.kid) { main.innerHTML = kidBar() + linkView(); const c = $("code"); if (c && !S.find && !matchMedia("(pointer: coarse)").matches) c.focus({ preventScroll: true }); return; }
+    if (S.view === "link" || !S.kid) {
+      main.innerHTML = kidBar() + (S.admin ? adminCard() : "") + linkView();
+      const c = $("code"); if (c && !S.admin && !S.find && !matchMedia("(pointer: coarse)").matches) c.focus({ preventScroll: true });
+      return;
+    }
     main.innerHTML = kidBar() + dashView();
   }
 
@@ -341,12 +373,40 @@
       ${S.view === "link" ? "" : `<button class="btn s" type="button" data-a="link">＋ 綁定</button>`}</div>`;
   }
 
+  const confirmBlock = f => `<div class="ask" style="margin-top:12px"><div>${f.admin ? "選擇的帳號" : "找到帳號"}：<b style="overflow-wrap:anywhere">${esc(f.name)}</b></div>
+    <label class="f" for="kidName">顯示名稱（只有你看得到）</label><input type="text" id="kidName" maxlength="20" value="${esc(defaultName(f.name))}" style="max-width:260px">
+    <div class="acts" style="margin-top:8px"><button class="btn y" type="button" data-a="bind">綁定這個帳號</button><button class="btn" type="button" data-a="unfind">取消</button></div></div>`;
+
+  function dirRows() {
+    const q = S.dirQ.trim().toLowerCase();
+    const list = S.dir.filter(d => d.uid !== user.uid && (!q || (d.name + " " + d.email).toLowerCase().indexOf(q) >= 0));
+    if (!list.length) return `<li class="small muted">${S.dir.some(d => d.uid !== user.uid) ? "找不到符合的帳號。" : "清單上還沒有帳號。請孩子用自己的帳號登入任一科學習站（平常練習時就會自動記下），再回來按「重新整理清單」。"}</li>`;
+    return list.slice(0, 40).map(d => `<li><div class="acts" style="justify-content:space-between;flex-wrap:nowrap"><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(d.name || d.email.split("@")[0] || "（沒有名稱）")}</b>
+      <span class="small muted">${esc(d.email)}・${d.t ? ago(d.t) + "上線" : "—"}</span></span>
+      ${S.kids[d.uid] ? `<span class="small muted" style="white-space:nowrap">已綁定</span>` : `<button class="btn s" type="button" data-a="pick" data-k="${esc(d.uid)}" style="white-space:nowrap">選這個</button>`}</div></li>`).join("") +
+      (list.length > 40 ? `<li class="small muted">還有 ${list.length - 40} 個帳號，請用搜尋縮小範圍。</li>` : "");
+  }
+
+  function adminCard() {
+    const f = S.find && S.find.admin ? S.find : null;
+    return `<section class="card" style="max-width:640px">
+  <h2>從帳號清單選孩子</h2>
+  <p class="small muted" style="margin:0 0 8px">你的帳號是網站管理者，可以直接選孩子的帳號綁定，孩子不用做任何事、也不會收到通知。這份清單只有管理者看得到。
+  帳號要先登入過任一科學習站才會出現（之後每天記一次最後上線時間）。</p>
+  ${S.dirErr ? `<p class="msg bad">讀不到帳號清單（${esc(S.dirErr)}）。請確認 Firebase 規則已經更新。</p>` : ""}
+  ${S.dir ? `<div class="acts"><input type="search" id="dirQ" placeholder="搜尋名稱或電子郵件" value="${esc(S.dirQ)}" autocomplete="off" aria-label="搜尋帳號" style="max-width:300px"><button class="btn s" type="button" data-a="dirload">重新整理清單</button></div>
+  <ul class="plain" id="dirList" style="margin-top:6px">${dirRows()}</ul>` : S.dirErr ? `<button class="btn s" type="button" data-a="dirload">再試一次</button>` : `<p class="muted">清單載入中…</p>`}
+  ${f ? confirmBlock(f) : ""}
+  <p class="msg" id="amsg"></p>
+</section>`;
+  }
+
   function linkView() {
     const host = new URL("sync/", ROOT);
     const syncUrl = host.host + host.pathname;
-    const f = S.find;
+    const f = S.find && !S.find.admin ? S.find : null;
     return `<section class="card" style="max-width:640px">
-  <h2>綁定孩子的帳號</h2>
+  <h2>${S.admin ? "或：用連線碼綁定" : "綁定孩子的帳號"}</h2>
   ${S.kidsErr ? `<p class="msg bad">讀不到綁定資料（${esc(S.kidsErr)}）。如果是第一次使用，請先依「設定說明」更新 Firebase 規則。</p>` : ""}
   <ol style="padding-left:22px;margin:0 0 10px">
     <li>拿孩子平常練習用的手機或平板，確認孩子是<b>登入狀態</b>（LVUP 首頁右上角顯示 💾 和帳號名稱）。</li>
@@ -356,13 +416,14 @@
   </ol>
   <div class="acts"><input type="text" id="code" class="codeIn" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例如 AB3K 9XQ2" aria-label="連線碼">
     <button class="btn y" type="button" data-a="find">查詢</button></div>
-  ${f ? `<div class="ask" style="margin-top:12px"><div>找到帳號：<b>${esc(f.name)}</b></div>
-    <label class="f" for="kidName">顯示名稱（只有你看得到）</label><input type="text" id="kidName" maxlength="20" value="${esc(defaultName(f.name))}" style="max-width:260px">
-    <div class="acts" style="margin-top:8px"><button class="btn y" type="button" data-a="bind">綁定這個帳號</button><button class="btn" type="button" data-a="unfind">取消</button></div></div>` : ""}
+  ${f ? confirmBlock(f) : ""}
   <p class="msg" id="msg"></p>
-  <details style="margin-top:10px"><summary>為什麼要用連線碼，不能直接選帳號？</summary>
-    <p class="small muted" style="margin:6px 0 0">同學也在用這個網站。為了保護每個人的紀錄，網站不會列出任何帳號；只有在孩子已登入的裝置上產生的連線碼（15 分鐘內有效）才能綁定。
+  ${S.admin ? "" : `<details style="margin-top:10px"><summary>為什麼要用連線碼，不能直接選帳號？</summary>
+    <p class="small muted" style="margin:6px 0 0">同學也在用這個網站。為了保護每個人的紀錄，一般家長帳號看不到帳號清單；只有在孩子已登入的裝置上產生的連線碼（15 分鐘內有效）才能綁定。
     綁定後孩子的畫面不會有任何改變或通知，孩子的帳號也讀不到綁定資料；家長帳號只能看、不能改孩子的紀錄。</p></details>
+  <details style="margin-top:6px"><summary>不想讓孩子操作？（網站管理者）</summary>
+    <p class="small muted" style="margin:6px 0 4px">網站管理者可以不用連線碼，直接從帳號清單選孩子。要先在 Firebase 主控台把你的帳號 ID 加進 <code>admins</code>（步驟見設定說明），加好後重新整理這一頁。你的帳號 ID：</p>
+    <div class="acts"><code class="u" id="myUid" style="user-select:all">${esc(user.uid)}</code><button class="btn s" type="button" data-a="copyuid">複製</button></div></details>`}
   ${Object.keys(S.kids).length ? `<p style="margin:10px 0 0"><a href="#" data-a="back">← 回到摘要</a></p>` : ""}
 </section>`;
   }
@@ -617,9 +678,19 @@
     if (!email) return say("請先填電子郵件，再按「忘記密碼」。", true);
     try { await auth.sendPasswordResetEmail(email); say(`如果 ${email} 有註冊，會收到一封重設密碼的信。`); } catch (e) { fail(e); }
   }
+  async function copyUid() {
+    try { await navigator.clipboard.writeText(user.uid); say("已複製帳號 ID。"); }
+    catch (e) {
+      const el = $("myUid");
+      if (el) { const r = document.createRange(); r.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+      say("沒辦法自動複製，請長按上面的 ID 複製。");
+    }
+  }
+
   async function logout() {
     await auth.signOut();
     S.kids = {}; S.kid = ""; S.data = {}; S.find = null; S.report = ""; S.open = ""; S.view = "dash";
+    S.admin = false; S.dir = null; S.dirErr = ""; S.dirQ = "";
     try { sessionStorage.removeItem("lvsum.kid"); } catch (e) { /* ignore */ }
   }
 
@@ -637,7 +708,7 @@
     else if (a === "find") findCode();
     else if (a === "bind") bind();
     else if (a === "unfind") { S.find = null; render(); }
-    else if (a === "link") { S.view = "link"; S.find = null; render(); }
+    else if (a === "link") { S.view = "link"; S.find = null; render(); if (S.admin && !S.dir) loadDir(); }
     else if (a === "back") { S.view = "dash"; render(); }
     else if (a === "kid") { S.kid = k; S.view = "dash"; S.open = ""; S.report = ""; try { sessionStorage.setItem("lvsum.kid", k); } catch (x) { /* ignore */ } render(); loadKid(k); }
     else if (a === "reload") { S.report = ""; loadKid(S.kid, true); }
@@ -645,6 +716,14 @@
     else if (a === "open") { S.open = S.open === t.dataset.s ? "" : t.dataset.s; render(); }
     else if (a === "unbind") unbind(k);
     else if (a === "rename") rename(k);
+    else if (a === "pick") pick(k);
+    else if (a === "dirload") { S.dir = null; render(); loadDir(); }
+    else if (a === "copyuid") copyUid();
+  });
+  document.addEventListener("input", e => {
+    if (e.target.id !== "dirQ") return;
+    S.dirQ = e.target.value;
+    const l = $("dirList"); if (l) l.innerHTML = dirRows();
   });
   document.addEventListener("submit", e => { if (e.target.id === "mailForm") { e.preventDefault(); submitMail(); } });
   document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "code") { e.preventDefault(); findCode(); } });
@@ -669,7 +748,7 @@
       auth.onAuthStateChanged(u => {
         const changed = (u && u.uid) !== (user && user.uid);
         user = u; ready = true;
-        if (!u) { S.kids = {}; S.kid = ""; S.data = {}; render(); return; }
+        if (!u) { S.kids = {}; S.kid = ""; S.data = {}; S.admin = false; S.dir = null; S.dirErr = ""; S.dirQ = ""; render(); return; }
         if (changed) { render(); loadKids(); }
       });
     } catch (e) {

@@ -57,8 +57,18 @@
     S.user = user;
     if (user) {
       try { await pullAndMerge(user); } catch (e) { showError(e); }
+      noteAccount(user);
     }
     refresh();
+  }
+
+  // 帳號清單（directory/{uid}）：記下名稱、電子郵件和最後上線時間，每台裝置每天最多寫一次。
+  // 安全規則只讓網站管理者讀這份清單（用來綁定家長檢視），同學之間看不到；寫不進去就算了，不影響使用。
+  function noteAccount(u) {
+    const mark = u.uid + "|" + new Date().toISOString().slice(0, 10);
+    try { if (localStorage.getItem("lvup.seen") === mark) return; } catch (e) { return; }
+    db.collection("directory").doc(u.uid).set({ name: String(u.displayName || "").slice(0, 120), email: u.email || "", t: firebase.firestore.FieldValue.serverTimestamp() })
+      .then(() => { try { localStorage.setItem("lvup.seen", mark); } catch (e) { /* ignore */ } }, () => { /* 規則還沒更新時會被拒絕，略過 */ });
   }
 
   // 登入時：把雲端紀錄拿下來，和這台電腦的紀錄合併，再把合併結果傳上去
@@ -228,6 +238,7 @@
     Store.SYNC_KEYS.forEach(k => Store.rawRemove(k));
     Store.clearSession();
     localStorage.removeItem(OWNER_KEY);
+    localStorage.removeItem("lvup.seen");
   }
 
   async function deleteAccount() {
@@ -245,6 +256,7 @@
         b.delete(s.ref);
         await b.commit();
       }
+      await db.collection("directory").doc(u.uid).delete().catch(() => {});
       await u.delete();
       clearLocal();
       say("帳號和雲端紀錄都已刪除。");
